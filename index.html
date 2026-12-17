@@ -22,9 +22,25 @@
         <h1>Nothing Playing</h1>
     </main>
     <nav class="tabs" aria-label="Main">
-        <button class="active">Listen</button>
-        <button>Library</button>
-        <button>Queue</button>
+        <button class="active" data-view="listen" aria-label="Listen">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                <path d="M3 10h2v4H3zm4-4h2v12H7zm4-4h2v20h-2zm4 4h2v12h-2zm4 4h2v4h-2z" />
+            </svg>
+            <span>Listen</span>
+        </button>
+        <button data-view="library" aria-label="Library">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                <path
+                    d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
+            </svg>
+            <span>Library</span>
+        </button>
+        <button data-view="queue" aria-label="Queue">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.2A3 3 0 1019 17V8h3V6h-5z" />
+            </svg>
+            <span>Queue</span>
+        </button>
     </nav>
     <audio id="audio"></audio>
 </body>

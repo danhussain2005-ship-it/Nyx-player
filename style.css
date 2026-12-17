@@ -30,7 +30,7 @@
 
 body {
     font: 14px/1.5 var(--sans);
-    background: black;
+    background: var(--bg);
     color: var(--text);
     min-height: 100vh;
 }
@@ -89,15 +89,47 @@ button {
     backdrop-filter: blur(18px);
 }
 
-.tabs button{
-    flex:1;
-    padding:10px;
+.tabs button {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 8px;
     border-radius: 10px;
     color: var(--muted);
-    font-width: 500;
+    font-size: 11px;
+    font-weight: 500;
 }
 
 .tabs button.active{
     color: var(--accent);
     background: var(--glass-strong);
+}
+
+@media (min-width: 900px) {
+    .tabs {
+        left: 20px;
+        right: auto;
+        top: 100px;
+        bottom: auto;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .tabs button {
+        flex: none;
+        padding: 10px;
+    }
+
+    .tabs button span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    #view {
+        padding-left: 100px;
+    }
 }
