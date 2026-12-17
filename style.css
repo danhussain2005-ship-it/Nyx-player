@@ -1,0 +1,58 @@
+:root {
+    --bg: #090A0E;
+    --glass: rgba(255, 255, 255, 0.04);
+    --glass-strong: rgba(255, 255, 255, 0.075);
+    --line: rgba(255, 255, 255, 0.085);
+    --text: #e9eaf2;
+    --muted: #9094a8;
+    --accent: #c4c9ff;
+    --accent-ink: #15173d;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+body{
+    background: black;
+    color: var(--text);
+    font: 14px/1.5 system-ui, sans-serif;
+    min-height: 100vh;
+}
+
+button{
+    font: inherit;
+    color: inherit;
+    background: none;
+    border:0;
+    cursor: pointer;
+}
+
+.topbar{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+}
+
+.brand{
+    color: var(--text);
+    text-decoration: none;
+    font-size: 20px;
+}
+
+.btn{
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--glass);
+}
+
+.btn:hover{
+    background: var(--glass-strong);
+}
+
+#view{
+    padding: 20px;
+}
