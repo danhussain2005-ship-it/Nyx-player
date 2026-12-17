@@ -7,6 +7,20 @@
     --muted: #9094a8;
     --accent: #c4c9ff;
     --accent-ink: #15173d;
+    --script: 'Story Script', cursive;
+    --sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+}
+
+.story-script-regular {
+    font-family: "Story Script", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+}
+
+.ibm-plex-sans-kr-regular {
+    font-family: "IBM Plex Sans KR", sans-serif;
+    font-weight: 400;
+    font-style: normal;
 }
 
 * {
@@ -14,45 +28,76 @@
     margin: 0;
 }
 
-body{
+body {
+    font: 14px/1.5 var(--sans);
     background: black;
     color: var(--text);
-    font: 14px/1.5 system-ui, sans-serif;
     min-height: 100vh;
 }
 
-button{
+h1{
+    font-weight: 500;
+}
+
+button {
     font: inherit;
     color: inherit;
     background: none;
-    border:0;
+    border: 0;
     cursor: pointer;
 }
 
-.topbar{
+.topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
 }
 
-.brand{
+.brand {
+    font-family: var(--script);
+    font-size: 28px;
     color: var(--text);
     text-decoration: none;
-    font-size: 20px;
 }
 
-.btn{
+.btn {
     padding: 9px 14px;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--glass);
 }
 
-.btn:hover{
+.btn:hover {
     background: var(--glass-strong);
 }
 
-#view{
+#view {
     padding: 20px;
+}
+
+.tabs{
+    position: fixed;
+    left:12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius:16px;
+    background: rgba(18,19,25,0.9);
+    backdrop-filter: blur(18px);
+}
+
+.tabs button{
+    flex:1;
+    padding:10px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-width: 500;
+}
+
+.tabs button.active{
+    color: var(--accent);
+    background: var(--glass-strong);
 }
