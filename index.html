@@ -1,25 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nyx</title>
     <link rel="stylesheet" href="style.css">
-    <script src="app.js"></script>
+    <script src="app.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Story+Script&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR&display=swap" rel="stylesheet">
 </head>
+
 <body>
     <header class="topbar">
-        <a href="" class="brand">Nyx</a>
+        <a href="#listen" class="brand">Nyx</a>
         <button class="btn" id="AddBtn">+ Add Music</button>
     </header>
     <main id="view">
         <h1>Nothing Playing</h1>
     </main>
     <nav class="tabs" aria-label="Main">
-        <button>Listen</button>
+        <button class="active">Listen</button>
         <button>Library</button>
         <button>Queue</button>
     </nav>
     <audio id="audio"></audio>
 </body>
+
 </html>
