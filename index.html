@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nyx</title>
     <link rel="stylesheet" href="style.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.7/jsmediatags.min.js"></script>
     <script src="app.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,11 +17,9 @@
 <body>
     <header class="topbar">
         <a href="#listen" class="brand">Nyx</a>
-        <button class="btn" id="AddBtn">+ Add Music</button>
+        <button class="btn" id="addBtn">+ Add Music</button>
     </header>
-    <main id="view">
-        <h1>Nothing Playing</h1>
-    </main>
+    <main id="view"></main>
     <nav class="tabs" aria-label="Main">
         <button class="active" data-view="listen" aria-label="Listen">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
@@ -42,6 +41,7 @@
             <span>Queue</span>
         </button>
     </nav>
+    <input type="file" id="filePicker" accept="audio/*" multiple hidden>
     <audio id="audio"></audio>
 </body>
 
