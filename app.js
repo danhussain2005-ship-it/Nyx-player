@@ -69,16 +69,30 @@ const screens = {
                         <span class="time">${fmt(t.duration)}</span>
                     </button>`).join('')}
             </div>` : `<p class="note">Nothing queued. Play a song from your Library.</p>`}`;
-    }
+
+    },
+    search: () => `
+        <div class="srow">
+            <button class="ibtn bd" data-action="back" aria-label="Back">${icon('back')}</button>
+            <div class="sbox">
+                ${icon('search', 22)}
+                <input id="q" type="search" placeholder="Search songs, albums, artists" value="${esc(query)}" autocomplete="off" aria-label="Search library">
+                <button class="ibtn" id="clearQ" data-action="clearq" aria-label="Clear search" ${query ? '' : 'hidden'}>${icon('close')}</button>
+            </div>
+        </div>
+        <div class="recent" id="recent">${recentHTML()}</div>
+        <div id="results">${resultsHTML()}</div>`
 };
 
 function show(name) {
     activeView = name;
+    if (name !== 'search') lastView = name;
     view.innerHTML = screens[name]();
     tabs.forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === name);
     });
     updateProgress();
+    if (name === 'search') document.getElementById('q').focus();
 }
 
 tabs.forEach(btn => {
@@ -92,7 +106,10 @@ const ICONS = {
     prev: 'M6 6h2v12H6zm3.5 6l8.5 6V6z',
     next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
     shuffle: 'M10.6 9.2L5.4 4 4 5.4l5.2 5.2 1.4-1.4zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4h-5.5zm.3 9.4l-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2-3.2-3z',
-    repeat: 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z'
+    repeat: 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
+    search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+    close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+    back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
 };
 
 const icon = (name, size = 22) =>
@@ -109,18 +126,41 @@ let shuffleOn = false;
 let repeatMode = 0; // 0 = off, 1 = all, 2 = one
 let current = null;
 let activeView = 'listen';
+let lastView = 'listen';
+let query = '';
+let recent = [];
+try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 addBtn.addEventListener('click', () => picker.click());
-
+const searchBtn = document.getElementById('searchBtn');
+searchBtn.innerHTML = '<span class="pngicon" style="--i:url(assets/music.png)"></span>';
+searchBtn.addEventListener('click', () => show(activeView === 'search' ? lastView : 'search'));
 picker.addEventListener('change', async () => {
     await addFiles(picker.files);
     picker.value = '';
 });
 
+
+
 view.addEventListener('click', e => {
+    if (activeView === 'search' && e.target.closest('[data-play],[data-group]')) addRecent(query);
+    const g = e.target.closest('[data-group]');
+    if (g) {
+        const list = songs.filter(t => t[g.dataset.group] === g.dataset.name);
+        return playTrack(list[0], list);
+    }
+    const rc = e.target.closest('[data-recent]');
+    if (rc) {
+        query = rc.dataset.recent;
+        const q = document.getElementById('q');
+        q.value = query;
+        document.getElementById('results').innerHTML = resultsHTML();
+        document.getElementById('clearQ').hidden = false;
+        return q.focus();
+    }
     const row = e.target.closest('[data-play]');
     if (row) return playTrack(songs.find(t => t.id === row.dataset.play));
     const q = e.target.closest('[data-jump]');
@@ -131,6 +171,20 @@ view.addEventListener('click', e => {
         if (!audio.src) return picker.click();
         audio.paused ? audio.play() : audio.pause();
     }
+    if (btn.dataset.action === 'clearq') {
+        query = '';
+        const q = document.getElementById('q');
+        q.value = '';
+        document.getElementById('results').innerHTML = '';
+        document.getElementById('clearQ').hidden = true;
+        q.focus();
+    }
+    if (btn.dataset.action === 'clearrecent') {
+        recent = [];
+        localStorage.removeItem('nyx.recent');
+        document.getElementById('recent').innerHTML = '';
+    }
+    if (btn.dataset.action === 'back') show(lastView);
     if (btn.dataset.action === 'import') picker.click();
     if (btn.dataset.action === 'prev') step(-1);
     if (btn.dataset.action === 'next') step(1);
@@ -169,9 +223,19 @@ audio.addEventListener('ended', () => {
 });
 
 view.addEventListener('input', e => {
+    if (e.target.id === 'q') {
+        query = e.target.value;
+        document.getElementById('results').innerHTML = resultsHTML();
+        document.getElementById('clearQ').hidden = !query;
+        return;
+    }
     if (e.target.id !== 'seek') return;
     audio.currentTime = e.target.value;
     updateProgress();
+});
+
+view.addEventListener('keydown', e => {
+    if (e.target.id === 'q' && e.key === 'Enter') addRecent(query);
 });
 
 const readTags = file => new Promise(resolve => {
@@ -364,6 +428,65 @@ function restore() {
     }, { once: true });
 }
 
+const hl = (text, q) => {
+    if (!q) return esc(text);
+    const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+    return String(text).split(re)
+        .map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
+};
+
+function groupBy(key) {
+    const m = new Map();
+    songs.forEach(t => {
+        if (!m.has(t[key])) m.set(t[key], { name: t[key], tracks: [] });
+        m.get(t[key]).tracks.push(t);
+    });
+    return [...m.values()];
+}
+
+function addRecent(q) {
+    q = q.trim();
+    if (!q) return;
+    recent = [q, ...recent.filter(x => x !== q)].slice(0, 6);
+    localStorage.setItem('nyx.recent', JSON.stringify(recent));
+    const el = document.getElementById('recent');
+    if (el) el.innerHTML = recentHTML();
+}
+
+const recentHTML = () => recent.length
+    ? `<span class="time">Recent</span>`
+    + recent.map(r => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')
+    + `<button class="lnk" data-action="clearrecent">Clear</button>`
+    : '';
+
+function resultsHTML() {
+    const q = query.trim(), l = q.toLowerCase();
+    if (!songs.length) return `<p class="note">Add music to search your library.</p>`;
+    if (!q) return '';
+    const ts = songs.filter(t => [t.title, t.artist, t.album].some(x => x.toLowerCase().includes(l)));
+    const al = groupBy('album').filter(g => g.name.toLowerCase().includes(l));
+    const ar = groupBy('artist').filter(g => g.name.toLowerCase().includes(l));
+    if (!ts.length && !al.length && !ar.length) {
+        return `<p class="note">No results for “${esc(q)}”. Check the spelling, or try an artist or album name.</p>`;
+    }
+    const groupRow = (kind, g) => `
+        <button class="row" data-group="${kind}" data-name="${esc(g.name)}">
+            ${thumb(g.tracks.find(t => t.cover) || g.tracks[0])}
+            <span class="info"><b>${hl(g.name, q)}</b><small>${g.tracks.length} song${g.tracks.length === 1 ? '' : 's'}</small></span>
+            <span class="time">${kind}</span>
+        </button>`;
+    return (ts.length ? `
+        <p class="lbl">Songs</p>
+        <div class="list">${ts.slice(0, 30).map(t => `
+            <button class="row" data-play="${t.id}">
+                ${thumb(t)}
+                <span class="info"><b>${hl(t.title, q)}</b><small>${hl(t.artist, q)} · ${hl(t.album, q)}</small></span>
+                <span class="time">${fmt(t.duration)}</span>
+            </button>`).join('')}</div>` : '')
+        + (al.length ? `<p class="lbl">Albums</p><div class="list">${al.map(g => groupRow('album', g)).join('')}</div>` : '')
+        + (ar.length ? `<p class="lbl">Artists</p><div class="list">${ar.map(g => groupRow('artist', g)).join('')}</div>` : '');
+}
+
 async function start() {
     try {
         songs = await loadSongs();
@@ -383,5 +506,14 @@ async function start() {
     restore();
     show('listen');
 }
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && activeView === 'search') show(lastView);
+});
+
+document.querySelector('.brand').addEventListener('click', e => {
+    e.preventDefault();
+    show('listen');
+});
 
 start();

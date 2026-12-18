@@ -245,12 +245,27 @@ button {
     background: var(--accent);
 }
 
-.art { overflow: hidden; }
-.art img { width: 100%; height: 100%; object-fit: cover; }
+.art { 
+    overflow: hidden; 
+}
+.art img { 
+    width: 100%; 
+    height: 100%; 
+    object-fit: cover; 
+}
 
-.head { margin-bottom: 18px; }
-.head h1 { font-size: 30px; }
-.sub { color: var(--accent); font-size: 13px; }
+.head { 
+    margin-bottom: 18px; 
+}
+
+.head h1 { 
+    font-size: 30px; 
+}
+
+.sub { 
+    color: var(--accent); 
+    font-size: 13px; 
+}
 
 .list {
     display: grid;
@@ -361,3 +376,107 @@ button {
     font-size: 10px;
     font-weight: 600;
 }
+
+[hidden] { 
+    display: none !important; 
+}
+
+.actions { 
+    display: flex; gap: 8px; align-items: center; 
+}
+
+.actions .ibtn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--glass);
+}
+
+.sbox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 760px;
+    padding: 8px 10px 8px 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--glass);
+    color: var(--muted);
+}
+
+.sbox:focus-within { 
+    border-color: rgba(196, 201, 255, 0.35); 
+}
+
+.sbox input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    background: none;
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    font: 500 20px var(--sans);
+}
+
+input[type=search]::-webkit-search-cancel-button { 
+    display: none; 
+}
+
+.recent { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 8px; 
+    align-items: 
+    center; margin: 14px 0 4px;
+}
+
+.chip { 
+    padding: 5px 12px; 
+    border: 1px solid var(--line); 
+    border-radius: 99px; 
+    font-size: 12px; 
+}
+
+.chip:hover { 
+    background: var(--glass-strong); 
+}
+
+mark { 
+    background: none; 
+    color: var(--accent); 
+}
+
+.pngicon {
+    display: block;
+    width: 22px;
+    height: 25px;
+    background: currentColor;
+    -webkit-mask: var(--i) center / contain no-repeat;
+    mask: var(--i) center / contain no-repeat;
+}
+
+.srow { 
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    max-width: 760px; 
+}
+
+.srow .sbox { 
+    flex: 1; 
+    max-width: none; 
+}
+
+.bd {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--glass);
+}
+
+.lnk { color: var(--muted); font-size: 12px; text-decoration: underline; padding: 4px 6px; }
+.lnk:hover { color: var(--text); }
