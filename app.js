@@ -16,11 +16,10 @@ const screens = {
                     <span class="time" id="td">00:00</span>
                 </div>
                 <div class="ctl">
-                    <button class="ibtn" aria-label="Shuffle">${icon('shuffle', 20)}</button>
-                    <button class="ibtn" aria-label="Previous">${icon('prev')}</button>
+                    <button class="ibtn${shuffleOn ? ' act' : ''}" data-action="shuffle" aria-pressed="${shuffleOn}" aria-label="Shuffle">${icon('shuffle', 20)}</button>                    <button class="ibtn" data-action="prev" aria-label="Previous">${icon('prev')}</button>
                     <button class="pp" data-action="toggle" aria-label="${audio.paused ? 'Play' : 'Pause'}">${icon(audio.paused ? 'play' : 'pause', 24)}</button>
-                    <button class="ibtn" aria-label="Next">${icon('next')}</button>
-                    <button class="ibtn" aria-label="Repeat">${icon('repeat', 20)}</button>
+                    <button class="ibtn" data-action="next" aria-label="Next">${icon('next')}</button>
+                    <button class="ibtn${repeatMode ? ' act' : ''}" data-action="repeat" data-mode="${repeatMode === 2 ? 'one' : ''}" aria-label="${['Repeat off', 'Repeat all', 'Repeat one'][repeatMode]}">${icon('repeat', 20)}</button>                
                 </div>
             </div>
         </section>`,
@@ -42,7 +41,35 @@ const screens = {
             <p>Import songs to see them here.</p>
             <button class="btn" data-action="import">Add music</button>
         </div>`,
-    queue: () => `<h1>Up Next</h1>`
+    queue: () => {
+        const up = queue.slice(qi + 1)
+            .map(id => songs.find(t => t.id === id))
+            .filter(Boolean);
+        return `
+        <div class="head">
+            <h1>Up Next</h1>
+            <p class="sub">${up.length} song${up.length === 1 ? '' : 's'} after this</p>
+        </div>
+        ${current ? `
+            <p class="lbl">Now playing</p>
+            <div class="list">
+                <div class="row on">
+                    ${thumb(current)}
+                    <span class="info"><b>${esc(current.title)}</b><small>${esc(current.artist)} · ${esc(current.album)}</small></span>
+                    <span class="time">${fmt(current.duration)}</span>
+                </div>
+            </div>` : ''}
+        ${up.length ? `
+            <p class="lbl">Upcoming</p>
+            <div class="list">
+                ${up.map(t => `
+                    <button class="row" data-jump="${t.id}">
+                        ${thumb(t)}
+                        <span class="info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.album)}</small></span>
+                        <span class="time">${fmt(t.duration)}</span>
+                    </button>`).join('')}
+            </div>` : `<p class="note">Nothing queued. Play a song from your Library.</p>`}`;
+    }
 };
 
 function show(name) {
@@ -76,6 +103,10 @@ const addBtn = document.getElementById('addBtn');
 const picker = document.getElementById('filePicker');
 
 let songs = [];
+let queue = [];
+let qi = -1;
+let shuffleOn = false;
+let repeatMode = 0; // 0 = off, 1 = all, 2 = one
 let current = null;
 let activeView = 'listen';
 
@@ -92,6 +123,8 @@ picker.addEventListener('change', async () => {
 view.addEventListener('click', e => {
     const row = e.target.closest('[data-play]');
     if (row) return playTrack(songs.find(t => t.id === row.dataset.play));
+    const q = e.target.closest('[data-jump]');
+    if (q) return jump(q.dataset.jump);
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     if (btn.dataset.action === 'toggle') {
@@ -99,6 +132,10 @@ view.addEventListener('click', e => {
         audio.paused ? audio.play() : audio.pause();
     }
     if (btn.dataset.action === 'import') picker.click();
+    if (btn.dataset.action === 'prev') step(-1);
+    if (btn.dataset.action === 'next') step(1);
+    if (btn.dataset.action === 'shuffle') toggleShuffle();
+    if (btn.dataset.action === 'repeat') cycleRepeat();
 });
 
 function refreshPlayButton() {
@@ -126,6 +163,10 @@ function updateProgress() {
 
 audio.addEventListener('timeupdate', updateProgress);
 audio.addEventListener('loadedmetadata', updateProgress);
+audio.addEventListener('ended', () => {
+    if (repeatMode === 2) { audio.currentTime = 0; audio.play(); }
+    else step(1);
+});
 
 view.addEventListener('input', e => {
     if (e.target.id !== 'seek') return;
@@ -204,18 +245,52 @@ async function addFiles(files) {
         };
         await saveSong(track);
         songs.push(track);
+        if (queue.length) queue.push(track.id);
         first = first || track;
     }
     if (!first) return;
     if (!current) playTrack(first);
     else show(activeView);
 }
-function playTrack(track) {
+
+function load(track) {
     if (audio.src) URL.revokeObjectURL(audio.src);
     audio.src = URL.createObjectURL(track.file);
     current = track;
     audio.play().catch(() => { });
+    show(activeView);
+    saveSession(true);
+}
+
+function playTrack(track, list = songs) {
+    queue = list.map(t => t.id);
+    qi = queue.indexOf(track.id);
+    current = track;
+    if (shuffleOn) shuffleQueue();
+    load(track);
     show('listen');
+}
+
+function step(dir) {
+    if (!queue.length) return;
+    if (dir < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; }
+    let i = qi + dir;
+    if (i < 0) { audio.currentTime = 0; return; }
+    if (i >= queue.length) {
+        if (repeatMode === 1) i = 0;
+        else { audio.pause(); audio.currentTime = 0; return; }
+    }
+    const track = songs.find(t => t.id === queue[i]);
+    if (!track) return;
+    qi = i;
+    load(track);
+}
+
+function jump(id) {
+    const track = songs.find(t => t.id === id);
+    if (!track) return;
+    qi = queue.indexOf(id);
+    load(track);
 }
 
 const thumb = t => t.cover
@@ -224,6 +299,71 @@ const thumb = t => t.cover
 
 audio.addEventListener('play', refreshPlayButton);
 audio.addEventListener('pause', refreshPlayButton);
+
+function savePrefs() {
+    localStorage.setItem('nyx.prefs', JSON.stringify({ shuffleOn, repeatMode }));
+}
+
+function shuffleQueue() {
+    const rest = queue.filter((_, i) => i !== qi);
+    for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    queue = current ? [current.id, ...rest] : rest;
+    qi = current ? 0 : -1;
+}
+
+function unshuffleQueue() {
+    queue = songs.map(t => t.id);
+    qi = current ? queue.indexOf(current.id) : -1;
+}
+
+function toggleShuffle() {
+    shuffleOn = !shuffleOn;
+    shuffleOn ? shuffleQueue() : unshuffleQueue();
+    savePrefs();
+    show(activeView);
+}
+
+function cycleRepeat() {
+    repeatMode = (repeatMode + 1) % 3;
+    savePrefs();
+    show(activeView);
+}
+
+let lastSave = 0;
+function saveSession(force) {
+    if (!current || audio.readyState === 0) return;
+    const now = Date.now();
+    if (!force && now - lastSave < 3000) return;
+    lastSave = now;
+    localStorage.setItem('nyx.session', JSON.stringify({
+        id: current.id,
+        pos: audio.currentTime || 0,
+        queue
+    }));
+}
+
+audio.addEventListener('timeupdate', () => saveSession());
+window.addEventListener('pagehide', () => saveSession(true));
+
+function restore() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem('nyx.session')); } catch { }
+    if (!s) return;
+    const track = songs.find(t => t.id === s.id);
+    if (!track) return;
+    queue = (s.queue || []).filter(id => songs.some(t => t.id === id));
+    if (!queue.includes(track.id)) queue = songs.map(t => t.id);
+    qi = queue.indexOf(track.id);
+    current = track;
+    audio.src = URL.createObjectURL(track.file);
+    audio.addEventListener('loadedmetadata', () => {
+        audio.currentTime = s.pos || 0;
+    }, { once: true });
+}
+
 async function start() {
     try {
         songs = await loadSongs();
@@ -235,6 +375,12 @@ async function start() {
         console.error('Could not load library', err);
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    try {
+        const p = JSON.parse(localStorage.getItem('nyx.prefs')) || {};
+        shuffleOn = !!p.shuffleOn;
+        repeatMode = p.repeatMode || 0;
+    } catch { }
+    restore();
     show('listen');
 }
 

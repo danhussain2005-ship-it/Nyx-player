@@ -271,18 +271,93 @@ button {
     text-align: left;
     border-top: 1px solid var(--line);
 }
-.row:first-child { border-top: 0; }
-.row:hover { background: var(--glass-strong); }
-.row.on { background: var(--glass-strong); }
-.row.on b { color: var(--accent); }
 
-.info { min-width: 0; }
-.info b, .info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info b { font-weight: 500; }
-.info small { color: var(--muted); font-size: 12px; }
+.row:first-child { 
+    border-top: 0; 
+}
 
-.thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
-.ph { display: grid; place-items: center; background: var(--glass); color: var(--muted); }
+.row:hover { 
+    background: var(--glass-strong); 
+}
 
-.empty { display: grid; gap: 12px; justify-items: start; padding-top: 10vh; }
-.empty p { color: var(--muted); }
+.row.on { 
+    background: var(--glass-strong); 
+}
+
+.row.on b { 
+    color: var(--accent); 
+}
+
+.info { 
+    min-width: 0; 
+}
+
+.info b, .info small { 
+    display: block; 
+    overflow: hidden; 
+    text-overflow: ellipsis; 
+    white-space: nowrap; 
+}
+
+.info b { 
+    font-weight: 500; 
+}
+
+.info small { 
+    color: var(--muted); 
+    font-size: 12px; 
+}
+
+.thumb { 
+    width: 44px; 
+    height: 44px; 
+    border-radius: 8px; 
+    object-fit: cover; 
+    border: 1px solid var(--line);
+ }
+
+.ph { 
+    display: grid; 
+    place-items: center;
+     background: var(--glass);
+      color: var(--muted); 
+    }
+
+.empty { 
+    display: grid;
+     gap: 12px; 
+     justify-items: start; 
+     padding-top: 10vh; 
+}
+
+.empty p { 
+    color: var(--muted); 
+}
+
+.lbl { 
+    color: var(--accent); 
+    font-size: 12px; 
+    margin: 22px 0 8px; 
+}
+
+.note { 
+    color: var(--muted); 
+    margin-top: 16px; 
+}
+
+.ibtn.act { 
+    color: var(--accent); 
+}
+
+.ibtn[data-mode=one] { 
+    position: relative; 
+}
+
+.ibtn[data-mode=one]::after {
+    content: '1';
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    font-size: 10px;
+    font-weight: 600;
+}
