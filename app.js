@@ -30,11 +30,14 @@ const screens = {
         </div>
         <div class="list">
             ${songs.map(t => `
-                <button class="row${current && current.id === t.id ? ' on' : ''}" data-play="${t.id}">
-                    ${thumb(t)}
-                    <span class="info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.album)}</small></span>
-                    <span class="time">${fmt(t.duration)}</span>
-                </button>`).join('')}
+                <div class="row2">
+                    <button class="row${current && current.id === t.id ? ' on' : ''}" data-play="${t.id}">
+                        ${thumb(t)}
+                        <span class="info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.album)}</small></span>
+                        <span class="time">${fmt(t.duration)}</span>
+                    </button>
+                    <button class="ibtn" data-more="${t.id}" aria-label="More options for ${esc(t.title)}">${icon('more')}</button>
+                </div>`).join('')}
         </div>` : `
         <div class="empty">
             <h1>Your library is empty</h1>
@@ -168,6 +171,7 @@ const ICONS = {
     search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+    more: 'M12 8a2 2 0 100-4 2 2 0 000 4zm0 2a2 2 0 100 4 2 2 0 000-4zm0 6a2 2 0 100 4 2 2 0 000-4z',
 };
 
 const icon = (name, size = 22) =>
@@ -207,6 +211,8 @@ picker.addEventListener('change', async () => {
 
 
 view.addEventListener('click', e => {
+    const mo = e.target.closest('[data-more]');
+    if (mo) return trackMenu(mo, songs.find(t => t.id === mo.dataset.more));
     if (activeView === 'search' && e.target.closest('[data-play],[data-group]')) addRecent(query);
     const g = e.target.closest('[data-group]');
     if (g) {
@@ -640,6 +646,111 @@ function playPlaylist(doShuffle) {
     const start = doShuffle ? list[Math.floor(Math.random() * list.length)] : list[0];
     playTrack(start, list);
 }
+
+let toastT;
+function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function closeMenu() {
+    document.removeEventListener('click', closeMenu);
+    document.querySelectorAll('.menu').forEach(m => m.remove());
+}
+
+function openMenu(btn, items) {
+    closeMenu();
+    const m = document.createElement('div');
+    m.className = 'menu';
+    m.setAttribute('role', 'menu');
+    m.innerHTML = items.map((x, i) => `<button role="menuitem" data-mi="${i}">${esc(x[0])}</button>`).join('');
+    document.body.append(m);
+    const r = btn.getBoundingClientRect();
+    m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)) + 'px';
+    m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.onclick = e => {
+        const b = e.target.closest('[data-mi]');
+        if (!b) return;
+        closeMenu();
+        items[b.dataset.mi][1]();
+    };
+    m.querySelector('button').focus();
+    setTimeout(() => document.addEventListener('click', closeMenu), 0);
+}
+
+function queueNext(t) {
+    if (!queue.length) return playTrack(t, [t]);
+    if (current && current.id === t.id) return;
+    queue = queue.filter(id => id !== t.id);
+    qi = current ? queue.indexOf(current.id) : -1;
+    queue.splice(qi + 1, 0, t.id);
+    toast('Playing next');
+    if (activeView === 'queue') show('queue');
+}
+
+function queueAdd(t) {
+    if (!queue.length) return playTrack(t, [t]);
+    if (current && current.id === t.id) return;
+    queue = queue.filter(id => id !== t.id);
+    qi = current ? queue.indexOf(current.id) : -1;
+    queue.push(t.id);
+    toast('Added to queue');
+    if (activeView === 'queue') show('queue');
+}
+
+function addToPlaylist(p, t) {
+    if (p.ids.includes(t.id)) return toast(`Already in ${p.name}`);
+    p.ids.push(t.id);
+    savePl();
+    toast(`Added to ${p.name}`);
+}
+
+function playlistMenu(btn, t) {
+    openMenu(btn, allPl.length
+        ? allPl.map(p => [p.name, () => addToPlaylist(p, t)])
+        : [['Create a playlist first', () => { openPl = null; show('playlists'); }]]);
+}
+
+async function removeSong(t) {
+    if (!confirm(`Delete “${t.title}” from your library? This can't be undone.`)) return;
+    await deleteSong(t.id);
+    songs = songs.filter(x => x.id !== t.id);
+    allPl.forEach(p => { p.ids = p.ids.filter(id => id !== t.id); });
+    savePl();
+    queue = queue.filter(id => id !== t.id);
+    if (source) source = source.filter(id => id !== t.id);
+    if (current && current.id === t.id) {
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        current = null;
+        queue = [];
+        qi = -1;
+        localStorage.removeItem('nyx.session');
+    } else {
+        qi = current ? queue.indexOf(current.id) : -1;
+    }
+    if (t.cover) URL.revokeObjectURL(t.cover);
+    toast('Song deleted');
+    show(activeView);
+}
+
+function trackMenu(btn, t) {
+    openMenu(btn, [
+        ['Play next', () => queueNext(t)],
+        ['Add to queue', () => queueAdd(t)],
+        ['Add to playlist…', () => playlistMenu(btn, t)],
+        ['Delete from library', () => removeSong(t)]
+    ]);
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeMenu();
+});
 
 async function start() {
     try {

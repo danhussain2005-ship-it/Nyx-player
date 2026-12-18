@@ -622,3 +622,45 @@ dialog input[type=text], dialog textarea {
 .chk:hover { 
     background: var(--glass);
 }
+
+.menu {
+    position: fixed;
+    z-index: 50;
+    min-width: 190px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #15161d;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.menu button { 
+    display: block; 
+    width: 100%; 
+    text-align: left; 
+    padding: 8px 10px; 
+    border-radius: 8px; 
+}
+
+.menu button:hover, .menu button:focus-visible { 
+    background: var(--glass-strong); 
+}
+
+#toast {
+    position: fixed;
+    z-index: 60;
+    left: 50%;
+    bottom: 90px;
+    transform: translate(-50%, 12px);
+    opacity: 0;
+    pointer-events: none;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #1b1c25;
+    transition: opacity 0.25s, transform 0.25s;
+}
+
+#toast.show { 
+    opacity: 1; 
+    transform: translate(-50%, 0); 
+}
