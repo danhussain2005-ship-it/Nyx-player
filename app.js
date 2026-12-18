@@ -84,14 +84,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c =>
 
 addBtn.addEventListener('click', () => picker.click());
 
-picker.addEventListener('change', () => {
-    const file = picker.files[0];
-    if (!file) return;
-    if (audio.src) URL.revokeObjectURL(audio.src);
-    audio.src = URL.createObjectURL(file);
-    current = { title: file.name.replace(/\.[^.]+$/, '') };
-    audio.play().catch(() => { });
-    show('listen');
+picker.addEventListener('change', async () => {
+    await addFiles(picker.files);
+    picker.value = '';
 });
 
 view.addEventListener('click', e => {
@@ -160,6 +155,30 @@ const getDuration = file => new Promise(resolve => {
     a.src = u;
 });
 
+const dbReady = new Promise((resolve, reject) => {
+    const req = indexedDB.open('nyx', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('songs', { keyPath: 'id' });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+});
+
+async function dbRun(mode, fn) {
+    const db = await dbReady;
+    return new Promise((resolve, reject) => {
+        const t = db.transaction('songs', mode);
+        const req = fn(t.objectStore('songs'));
+        t.oncomplete = () => resolve(req.result);
+        t.onerror = () => reject(t.error);
+    });
+}
+
+const saveSong = t => {
+    const { cover, ...record } = t;
+    return dbRun('readwrite', s => s.put(record));
+};
+const loadSongs = () => dbRun('readonly', s => s.getAll());
+const deleteSong = id => dbRun('readwrite', s => s.delete(id));
+
 async function addFiles(files) {
     const list = [...files].filter(f =>
         /\.(mp3|wav|flac|m4a|aac|ogg)$/i.test(f.name) || f.type.startsWith('audio/'));
@@ -168,6 +187,9 @@ async function addFiles(files) {
         const key = file.name + file.size;
         if (songs.some(t => t.key === key)) continue;
         const tags = await readTags(file);
+        const coverBlob = tags.picture
+            ? new Blob([new Uint8Array(tags.picture.data)], { type: tags.picture.format || 'image/jpeg' })
+            : null;
         const track = {
             id: crypto.randomUUID(),
             key,
@@ -176,8 +198,11 @@ async function addFiles(files) {
             artist: tags.artist || 'Unknown artist',
             album: tags.album || 'Singles',
             duration: await getDuration(file),
-            cover: coverUrl(tags.picture)
+            coverBlob,
+            cover: coverBlob ? URL.createObjectURL(coverBlob) : '',
+            added: Date.now()
         };
+        await saveSong(track);
         songs.push(track);
         first = first || track;
     }
@@ -185,7 +210,6 @@ async function addFiles(files) {
     if (!current) playTrack(first);
     else show(activeView);
 }
-
 function playTrack(track) {
     if (audio.src) URL.revokeObjectURL(audio.src);
     audio.src = URL.createObjectURL(track.file);
@@ -200,4 +224,18 @@ const thumb = t => t.cover
 
 audio.addEventListener('play', refreshPlayButton);
 audio.addEventListener('pause', refreshPlayButton);
-show('listen');
+async function start() {
+    try {
+        songs = await loadSongs();
+        songs.forEach(t => {
+            t.cover = t.coverBlob ? URL.createObjectURL(t.coverBlob) : '';
+        });
+        songs.sort((a, b) => a.added - b.added);
+    } catch (err) {
+        console.error('Could not load library', err);
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    show('listen');
+}
+
+start();
