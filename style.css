@@ -478,5 +478,147 @@ mark {
     background: var(--glass);
 }
 
-.lnk { color: var(--muted); font-size: 12px; text-decoration: underline; padding: 4px 6px; }
-.lnk:hover { color: var(--text); }
+.lnk { 
+    color: var(--muted); 
+    font-size: 12px; 
+    text-decoration: underline; 
+    padding: 4px 6px; 
+}
+
+.lnk:hover { 
+    color: var(--text); 
+}
+
+.head.split { 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: flex-end; 
+    gap: 12px; 
+    flex-wrap: wrap; 
+}
+
+.phead { 
+    display: flex; 
+    gap: 22px; align-items: 
+    flex-end; flex-wrap: 
+    wrap; margin-bottom: 20px; 
+}
+
+.phead h1 { 
+    font-size: 34px; 
+}
+
+.pcv {
+    width: min(180px, 50vw);
+    aspect-ratio: 1;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--glass);
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    overflow: hidden;
+}
+.pcv img { 
+    width: 100%; 
+    height: 100%; 
+    object-fit: cover; 
+}
+
+.acts { 
+    display: flex; 
+    gap: 8px; flex-wrap: wrap; 
+    margin-top: 14px; 
+}
+
+.pri { 
+    padding: 9px 16px; 
+    border-radius: 10px; 
+    background: var(--accent); 
+    color: var(--accent-ink); 
+    font-weight: 600;
+}
+
+.row2 { 
+    display: grid; 
+    grid-template-columns: minmax(0, 1fr) 40px; 
+    align-items: center; 
+    padding-right: 6px; 
+    border-top: 1px solid var(--line); 
+}
+
+.row2:first-child { 
+    border-top: 0; 
+}
+
+.row2 .row { 
+    border-top: 0;
+}
+
+dialog { 
+    margin: auto; 
+    width: min(440px, 92vw); 
+    padding: 22px; 
+    border: 1px solid var(--line); 
+    border-radius: 18px; 
+    background: #14151c; 
+    color: var(--text); 
+}
+
+dialog::backdrop { 
+    background: rgba(0, 0, 0, 0.62); 
+    backdrop-filter: blur(4px); 
+}
+
+dialog form { 
+    display: grid; 
+    gap: 14px; 
+}
+
+dialog h2 {
+    font-size: 22px; 
+    font-weight: 500;
+ }
+
+label { 
+    display: grid; 
+    gap: 6px; 
+    color: var(--muted); 
+    font-size: 12px; 
+}
+
+dialog input[type=text], dialog textarea {
+    width: 100%;
+    padding: 10px 12px; 
+    border: 1px solid var(--line); 
+    border-radius: 10px;
+    background: var(--glass); 
+    color: var(--text); 
+    font: inherit;
+}
+
+.dact { 
+    display: flex; 
+    justify-content: flex-end; 
+    gap: 8px; 
+}
+
+.pick { 
+    max-height: 50vh; 
+    overflow: auto; 
+    display: grid; 
+    gap: 2px; 
+}
+.chk { 
+    display: flex; 
+    align-items: center; 
+    gap: 12px; 
+    padding: 8px; 
+    border-radius: 10px; 
+    color: var(--text); 
+    font-size: 14px; 
+}
+
+.chk:hover { 
+    background: var(--glass);
+}

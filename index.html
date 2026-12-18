@@ -43,8 +43,15 @@
             </svg>
             <span>Queue</span>
         </button>
+        <button data-view="playlists" aria-label="Playlists">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z" />
+            </svg>
+            <span>Playlists</span>
+        </button>
     </nav>
     <input type="file" id="filePicker" accept="audio/*" multiple hidden>
+    <dialog id="dlg" aria-label="Dialog"></dialog>
     <audio id="audio"></audio>
 </body>
 

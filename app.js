@@ -81,7 +81,62 @@ const screens = {
             </div>
         </div>
         <div class="recent" id="recent">${recentHTML()}</div>
-        <div id="results">${resultsHTML()}</div>`
+        <div id="results">${resultsHTML()}</div>`,
+    playlists: () => {
+        const p = allPl.find(x => x.id === openPl);
+        if (!p) return allPl.length ? `
+            <div class="head split">
+                <div><h1>Playlists</h1><p class="sub">${allPl.length} playlist${allPl.length === 1 ? '' : 's'}</p></div>
+                <button class="btn" data-action="newpl">+ New playlist</button>
+            </div>
+            <div class="list">
+                ${allPl.map(x => {
+            const l = plSongs(x);
+            return `
+                    <button class="row" data-action="openpl" data-id="${x.id}">
+                        ${thumb(l.find(t => t.cover) || {})}
+                        <span class="info"><b>${esc(x.name)}</b><small>${l.length} song${l.length === 1 ? '' : 's'}</small></span>
+                        <span class="time"></span>
+                    </button>`;
+        }).join('')}
+            </div>` : `
+            <div class="empty">
+                <h1>No playlists yet</h1>
+                <p>Group your songs into playlists.</p>
+                <button class="btn" data-action="newpl">+ New playlist</button>
+            </div>`;
+        const l = plSongs(p);
+        const withCover = l.find(t => t.cover);
+        const mins = Math.round(l.reduce((a, t) => a + (t.duration || 0), 0) / 60);
+        return `
+            <div class="head"><button class="ibtn bd" data-action="plback" aria-label="Back to playlists">${icon('back')}</button></div>
+            <div class="phead">
+                <div class="pcv">${withCover ? `<img src="${withCover.cover}" alt="">` : icon('note', 40)}</div>
+                <div>
+                    <h1>${esc(p.name)}</h1>
+                    ${p.desc ? `<p class="by">${esc(p.desc)}</p>` : ''}
+                    <p class="time">${l.length} song${l.length === 1 ? '' : 's'} · ${mins} min</p>
+                    <div class="acts">
+                        <button class="pri" data-action="plplay">Play</button>
+                        <button class="btn" data-action="plshuffle">Shuffle</button>
+                        <button class="btn" data-action="pladd">+ Add songs</button>
+                        <button class="btn" data-action="plrename">Rename</button>
+                        <button class="btn" data-action="pldelete">Delete</button>
+                    </div>
+                </div>
+            </div>
+            ${l.length ? `<div class="list">${l.map(t => `
+                <div class="row2">
+                    <button class="row${current && current.id === t.id ? ' on' : ''}" data-plplay="${t.id}">
+                        ${thumb(t)}
+                        <span class="info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.album)}</small></span>
+                        <span class="time">${fmt(t.duration)}</span>
+                    </button>
+                    <button class="ibtn" data-action="plremove" data-id="${t.id}" aria-label="Remove ${esc(t.title)} from playlist">${icon('close', 18)}</button>
+                </div>`).join('')}</div>`
+                : `<p class="note">This playlist is empty. Choose “Add songs”.</p>`}`;
+    }
+
 };
 
 function show(name) {
@@ -96,7 +151,10 @@ function show(name) {
 }
 
 tabs.forEach(btn => {
-    btn.addEventListener('click', () => show(btn.dataset.view));
+    btn.addEventListener('click', () => {
+        if (btn.dataset.view === 'playlists') openPl = null;
+        show(btn.dataset.view);
+    });
 });
 
 const ICONS = {
@@ -128,8 +186,11 @@ let current = null;
 let activeView = 'listen';
 let lastView = 'listen';
 let query = '';
+let allPl = [];
+try { allPl = JSON.parse(localStorage.getItem('nyx.playlists')) || []; } catch { }
+let openPl = null;
+let source = null;
 let recent = [];
-try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,6 +244,26 @@ view.addEventListener('click', e => {
         recent = [];
         localStorage.removeItem('nyx.recent');
         document.getElementById('recent').innerHTML = '';
+    }
+    const act = btn.dataset.action;
+    const pl = allPl.find(x => x.id === openPl);
+    if (act === 'newpl') plForm(null);
+    if (act === 'openpl') { openPl = btn.dataset.id; show('playlists'); }
+    if (act === 'plback') { openPl = null; show('playlists'); }
+    if (act === 'plplay') playPlaylist(false);
+    if (act === 'plshuffle') playPlaylist(true);
+    if (act === 'pladd' && pl) addSongsDialog(pl);
+    if (act === 'plrename' && pl) plForm(pl);
+    if (act === 'plremove' && pl) {
+        pl.ids = pl.ids.filter(id => id !== btn.dataset.id);
+        savePl();
+        show('playlists');
+    }
+    if (act === 'pldelete' && pl && confirm(`Delete the playlist “${pl.name}”? Your songs stay in the library.`)) {
+        allPl = allPl.filter(x => x.id !== pl.id);
+        openPl = null;
+        savePl();
+        show('playlists');
     }
     if (btn.dataset.action === 'back') show(lastView);
     if (btn.dataset.action === 'import') picker.click();
@@ -328,6 +409,7 @@ function load(track) {
 
 function playTrack(track, list = songs) {
     queue = list.map(t => t.id);
+    source = list === songs ? null : list.map(t => t.id)
     qi = queue.indexOf(track.id);
     current = track;
     if (shuffleOn) shuffleQueue();
@@ -379,7 +461,9 @@ function shuffleQueue() {
 }
 
 function unshuffleQueue() {
-    queue = songs.map(t => t.id);
+    queue = source
+        ? source.filter(id => songs.some(t => t.id === id))
+        : songs.map(t => t.id);
     qi = current ? queue.indexOf(current.id) : -1;
 }
 
@@ -485,6 +569,76 @@ function resultsHTML() {
             </button>`).join('')}</div>` : '')
         + (al.length ? `<p class="lbl">Albums</p><div class="list">${al.map(g => groupRow('album', g)).join('')}</div>` : '')
         + (ar.length ? `<p class="lbl">Artists</p><div class="list">${ar.map(g => groupRow('artist', g)).join('')}</div>` : '');
+}
+
+const savePl = () => localStorage.setItem('nyx.playlists', JSON.stringify(allPl));
+const plSongs = p => p.ids.map(id => songs.find(t => t.id === id)).filter(Boolean);
+const dlg = document.getElementById('dlg');
+
+dlg.addEventListener('click', e => {
+    if (e.target === dlg || e.target.closest('[data-action=closedlg]')) dlg.close();
+});
+
+function openDialog(html, onSubmit) {
+    dlg.innerHTML = `<form>${html}</form>`;
+    dlg.onsubmit = e => {
+        e.preventDefault();
+        onSubmit(new FormData(e.target));
+        dlg.close();
+    };
+    dlg.showModal();
+}
+
+function plForm(p) {
+    openDialog(`
+        <h2>${p ? 'Rename playlist' : 'New playlist'}</h2>
+        <label>Name<input type="text" name="name" required maxlength="60" value="${esc(p ? p.name : '')}"></label>
+        <label>Description (optional)<textarea name="desc" rows="2" maxlength="160">${esc(p ? p.desc : '')}</textarea></label>
+        <div class="dact">
+            <button type="button" class="btn" data-action="closedlg">Cancel</button>
+            <button class="pri">${p ? 'Save' : 'Create'}</button>
+        </div>`, f => {
+        const name = f.get('name').trim();
+        if (!name) return;
+        if (p) { p.name = name; p.desc = f.get('desc').trim(); }
+        else {
+            const n = { id: crypto.randomUUID(), name, desc: f.get('desc').trim(), ids: [], created: Date.now() };
+            allPl.push(n);
+            openPl = n.id;
+        }
+        savePl();
+        show('playlists');
+    });
+}
+
+function addSongsDialog(p) {
+    const rest = songs.filter(t => !p.ids.includes(t.id));
+    if (!rest.length) {
+        return openDialog(`<h2>Add songs</h2><p class="note">Every song is already in this playlist.</p>
+            <div class="dact"><button type="button" class="btn" data-action="closedlg">Close</button></div>`, () => { });
+    }
+    openDialog(`
+        <h2>Add songs</h2>
+        <div class="pick">${rest.map(t => `
+            <label class="chk"><input type="checkbox" name="s" value="${t.id}">
+                <span class="info"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></label>`).join('')}</div>
+        <div class="dact">
+            <button type="button" class="btn" data-action="closedlg">Cancel</button>
+            <button class="pri">Add</button>
+        </div>`, f => {
+        f.getAll('s').forEach(id => p.ids.push(id));
+        savePl();
+        show('playlists');
+    });
+}
+
+function playPlaylist(doShuffle) {
+    const p = allPl.find(x => x.id === openPl);
+    const list = p ? plSongs(p) : [];
+    if (!list.length) return;
+    if (doShuffle && !shuffleOn) { shuffleOn = true; savePrefs(); }
+    const start = doShuffle ? list[Math.floor(Math.random() * list.length)] : list[0];
+    playTrack(start, list);
 }
 
 async function start() {
