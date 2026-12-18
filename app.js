@@ -138,13 +138,42 @@ const screens = {
                     <button class="ibtn" data-action="plremove" data-id="${t.id}" aria-label="Remove ${esc(t.title)} from playlist">${icon('close', 18)}</button>
                 </div>`).join('')}</div>`
                 : `<p class="note">This playlist is empty. Choose “Add songs”.</p>`}`;
-    }
+        
+    },
+    settings: () => `
+        <div class="head">
+            <div class="srow">
+                <button class="ibtn bd" data-action="back" aria-label="Back">${icon('back')}</button>
+                <div><h1>Settings</h1><p class="sub">Make Nyx yours.</p></div>
+            </div>
+        </div>
+        <section class="panel">
+            <h2>Playback</h2>
+            ${setRow('Autoplay next song', 'Keep playing through the queue', switchHTML('autoplay', 'Autoplay next song'))}
+            ${setRow('Resume last session', 'Reopen the last song and position', switchHTML('resume', 'Resume last session'))}
+        </section>
+        <section class="panel">
+            <h2>Library</h2>
+            ${setRow('Songs', `${songs.length} song${songs.length === 1 ? '' : 's'} · ${groupBy('album').length} album${groupBy('album').length === 1 ? '' : 's'}`, '')}
+            ${setRow('Storage used', mb(songs.reduce((a, t) => a + (t.file ? t.file.size : 0), 0)), '')}
+            ${setRow('Clear library', 'Remove every song from this device', '<button class="btn" data-action="clearlib">Clear library</button>')}
+        </section>
+        <section class="panel">
+            <h2>Appearance</h2>
+            ${setRow('Accent colour', '', `<div class="sw">${Object.entries(ACCENTS).map(([k, c]) =>
+                `<button style="background:${c}" aria-label="${k}" aria-pressed="${opts.accent === k}" data-action="accent" data-key="${k}"></button>`).join('')}</div>`)}
+        </section>
+        <section class="panel">
+            <h2>About</h2>
+            ${setRow('Version', '', '<span class="time">1.0.0</span>')}
+            ${setRow('Privacy', 'Your music stays on this device.', '')}
+        </section>`
 
 };
 
 function show(name) {
     activeView = name;
-    if (name !== 'search') lastView = name;
+    if (name !== 'search' && name !== 'settings') lastView = name;
     view.innerHTML = screens[name]();
     tabs.forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === name);
@@ -172,6 +201,7 @@ const ICONS = {
     close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
     more: 'M12 8a2 2 0 100-4 2 2 0 000 4zm0 2a2 2 0 100 4 2 2 0 000-4zm0 6a2 2 0 100 4 2 2 0 000-4z',
+    gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
 };
 
 const icon = (name, size = 22) =>
@@ -194,6 +224,9 @@ let allPl = [];
 try { allPl = JSON.parse(localStorage.getItem('nyx.playlists')) || []; } catch { }
 let openPl = null;
 let source = null;
+let opts = { autoplay: true, resume: true, accent: 'periwinkle' };
+try { Object.assign(opts, JSON.parse(localStorage.getItem('nyx.settings')) || {}); } catch { }
+const ACCENTS = { periwinkle: '#c4c9ff', rose: '#f2c4d6', sage: '#bfe3cf' };
 let recent = [];
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
@@ -208,7 +241,9 @@ picker.addEventListener('change', async () => {
     picker.value = '';
 });
 
-
+const settingsBtn = document.getElementById('settingsBtn');
+settingsBtn.innerHTML = icon('gear', 20);
+settingsBtn.addEventListener('click', () => show(activeView === 'settings' ? lastView : 'settings'));
 
 view.addEventListener('click', e => {
     const mo = e.target.closest('[data-more]');
@@ -271,6 +306,18 @@ view.addEventListener('click', e => {
         savePl();
         show('playlists');
     }
+        if (act === 'setting') {
+        opts[btn.dataset.key] = !opts[btn.dataset.key];
+        saveOpts();
+        show('settings');
+    }
+    if (act === 'accent') {
+        opts.accent = btn.dataset.key;
+        saveOpts();
+        applyAccent();
+        show('settings');
+    }
+    if (act === 'clearlib') clearLibrary();
     if (btn.dataset.action === 'back') show(lastView);
     if (btn.dataset.action === 'import') picker.click();
     if (btn.dataset.action === 'prev') step(-1);
@@ -306,7 +353,7 @@ audio.addEventListener('timeupdate', updateProgress);
 audio.addEventListener('loadedmetadata', updateProgress);
 audio.addEventListener('ended', () => {
     if (repeatMode === 2) { audio.currentTime = 0; audio.play(); }
-    else step(1);
+    else if (opts.autoplay) step(1);
 });
 
 view.addEventListener('input', e => {
@@ -503,6 +550,7 @@ audio.addEventListener('timeupdate', () => saveSession());
 window.addEventListener('pagehide', () => saveSession(true));
 
 function restore() {
+    if (!opts.resume) return;
     let s = null;
     try { s = JSON.parse(localStorage.getItem('nyx.session')); } catch { }
     if (!s) return;
@@ -749,10 +797,48 @@ function trackMenu(btn, t) {
 }
 
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeMenu();
+    if (e.key === 'Escape' && (activeView === 'search' || activeView === 'settings')) show(lastView);
 });
 
+const saveOpts = () => localStorage.setItem('nyx.settings', JSON.stringify(opts));
+
+const applyAccent = () =>
+    document.documentElement.style.setProperty('--accent', ACCENTS[opts.accent] || ACCENTS.periwinkle);
+
+const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
+
+const setRow = (label, desc, control) => `
+    <div class="set">
+        <div><b>${label}</b>${desc ? `<small>${desc}</small>` : ''}</div>
+        ${control}
+    </div>`;
+
+const switchHTML = (key, label) =>
+    `<button class="tg" role="switch" aria-checked="${opts[key]}" aria-label="${label}" data-action="setting" data-key="${key}"></button>`;
+
+async function clearLibrary() {
+    if (!songs.length) return toast('Your library is already empty.');
+    if (!confirm(`Remove all ${songs.length} songs from Nyx? This can't be undone.`)) return;
+    for (const t of songs) await deleteSong(t.id);
+    songs.forEach(t => t.cover && URL.revokeObjectURL(t.cover));
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    songs = [];
+    queue = [];
+    qi = -1;
+    current = null;
+    source = null;
+    allPl.forEach(p => { p.ids = []; });
+    savePl();
+    localStorage.removeItem('nyx.session');
+    toast('Library cleared');
+    show('settings');
+}
+
 async function start() {
+    applyAccent();
     try {
         songs = await loadSongs();
         songs.forEach(t => {

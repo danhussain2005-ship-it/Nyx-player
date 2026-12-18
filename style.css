@@ -664,3 +664,83 @@ dialog input[type=text], dialog textarea {
     opacity: 1; 
     transform: translate(-50%, 0); 
 }
+
+.panel { 
+    max-width: 760px; 
+    padding: 16px 20px; 
+    margin-bottom: 16px; 
+    border: 1px solid var(--line); 
+    border-radius: 16px; 
+    background: var(--glass); 
+}
+
+.panel h2 { 
+    font-size: 18px; 
+    font-weight: 500; 
+    margin-bottom: 4px; 
+}
+
+.set { 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    gap: 16px; 
+    padding: 12px 0; 
+    border-top: 1px solid var(--line); 
+}
+
+.set b { 
+    display: block; 
+    font-weight: 500; 
+}
+
+.set small { 
+    display: block; 
+    color: var(--muted); 
+    font-size: 12px; 
+}
+
+.tg { 
+    width: 42px; 
+    height: 24px; 
+    flex: none; 
+    position: relative; 
+    border-radius: 12px; 
+    background: rgba(255, 255, 255, 0.14); 
+    transition: background 0.2s; 
+}
+
+.tg::after { 
+    content: ''; 
+    position: absolute; 
+    top: 3px; left: 3px; 
+    width: 18px; 
+    height: 18px; 
+    border-radius: 50%; 
+    background: #fff; 
+    transition: transform 0.2s; 
+}
+
+.tg[aria-checked=true] { 
+    background: #6a71e6;
+}
+
+.tg[aria-checked=true]::after { 
+    transform: translateX(18px); 
+}
+
+.sw { 
+    display: flex; 
+    gap: 8px; 
+}
+
+.sw button { 
+    width: 26px; 
+    height: 26px; 
+    border-radius: 50%; 
+    border: 2px solid transparent; 
+}
+
+.sw button[aria-pressed=true] { 
+    border-color: var(--text); 
+}
