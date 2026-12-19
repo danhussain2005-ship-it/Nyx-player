@@ -138,7 +138,7 @@ const screens = {
                     <button class="ibtn" data-action="plremove" data-id="${t.id}" aria-label="Remove ${esc(t.title)} from playlist">${icon('close', 18)}</button>
                 </div>`).join('')}</div>`
                 : `<p class="note">This playlist is empty. Choose “Add songs”.</p>`}`;
-        
+
     },
     settings: () => `
         <div class="head">
@@ -161,10 +161,11 @@ const screens = {
         <section class="panel">
             <h2>Appearance</h2>
             ${setRow('Accent colour', '', `<div class="sw">${Object.entries(ACCENTS).map(([k, c]) =>
-                `<button style="background:${c}" aria-label="${k}" aria-pressed="${opts.accent === k}" data-action="accent" data-key="${k}"></button>`).join('')}</div>`)}
+        `<button style="background:${c}" aria-label="${k}" aria-pressed="${opts.accent === k}" data-action="accent" data-key="${k}"></button>`).join('')}</div>`)}
         </section>
         <section class="panel">
             <h2>About</h2>
+            ${isInstalled() ? '' : setRow('Install Nyx', 'Add it to your home screen', '<button class="btn" data-action="install">Install app</button>')}
             ${setRow('Version', '', '<span class="time">1.0.0</span>')}
             ${setRow('Privacy', 'Your music stays on this device.', '')}
         </section>`
@@ -227,7 +228,10 @@ let source = null;
 let opts = { autoplay: true, resume: true, accent: 'periwinkle' };
 try { Object.assign(opts, JSON.parse(localStorage.getItem('nyx.settings')) || {}); } catch { }
 const ACCENTS = { periwinkle: '#c4c9ff', rose: '#f2c4d6', sage: '#bfe3cf' };
+let installEvt = null;
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 let recent = [];
+try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -288,6 +292,10 @@ view.addEventListener('click', e => {
     }
     const act = btn.dataset.action;
     const pl = allPl.find(x => x.id === openPl);
+    if (act === 'install') {
+        if (installEvt) { installEvt.prompt(); installEvt = null; }
+        else toast('iPhone: tap Share, then Add to Home Screen. Android: browser menu, then Install app.', 6000);
+    }
     if (act === 'newpl') plForm(null);
     if (act === 'openpl') { openPl = btn.dataset.id; show('playlists'); }
     if (act === 'plback') { openPl = null; show('playlists'); }
@@ -306,7 +314,7 @@ view.addEventListener('click', e => {
         savePl();
         show('playlists');
     }
-        if (act === 'setting') {
+    if (act === 'setting') {
         opts[btn.dataset.key] = !opts[btn.dataset.key];
         saveOpts();
         show('settings');
@@ -380,9 +388,6 @@ const readTags = file => new Promise(resolve => {
     });
 });
 
-const coverUrl = pic => pic
-    ? URL.createObjectURL(new Blob([new Uint8Array(pic.data)], { type: pic.format || 'image/jpeg' }))
-    : '';
 
 const getDuration = file => new Promise(resolve => {
     const a = new Audio();
@@ -458,7 +463,9 @@ function load(track) {
     audio.play().catch(() => { });
     show(activeView);
     saveSession(true);
+    updateMediaSession()
 }
+
 
 function playTrack(track, list = songs) {
     queue = list.map(t => t.id);
@@ -564,7 +571,9 @@ function restore() {
     audio.addEventListener('loadedmetadata', () => {
         audio.currentTime = s.pos || 0;
     }, { once: true });
+    updateMediaSession()
 }
+
 
 const hl = (text, q) => {
     if (!q) return esc(text);
@@ -696,12 +705,12 @@ function playPlaylist(doShuffle) {
 }
 
 let toastT;
-function toast(msg) {
+function toast(msg, ms = 2600) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastT);
-    toastT = setTimeout(() => el.classList.remove('show'), 2600);
+    toastT = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 function closeMenu() {
@@ -797,7 +806,9 @@ function trackMenu(btn, t) {
 }
 
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && (activeView === 'search' || activeView === 'settings')) show(lastView);
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('.menu')) return closeMenu();
+    if (activeView === 'search' || activeView === 'settings') show(lastView);
 });
 
 const saveOpts = () => localStorage.setItem('nyx.settings', JSON.stringify(opts));
@@ -837,6 +848,39 @@ async function clearLibrary() {
     show('settings');
 }
 
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installEvt = e;
+    if (activeView === 'settings') show('settings');
+});
+
+window.addEventListener('appinstalled', () => {
+    installEvt = null;
+    toast('Nyx installed');
+});
+
+function updateMediaSession() {
+    if (!('mediaSession' in navigator) || !current) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+        title: current.title,
+        artist: current.artist,
+        album: current.album,
+        artwork: current.cover
+            ? [{ src: current.cover, sizes: '512x512', type: (current.coverBlob && current.coverBlob.type) || 'image/jpeg' }]
+            : []
+    });
+}
+
+if ('mediaSession' in navigator) {
+    const ms = navigator.mediaSession;
+    const handle = (action, fn) => { try { ms.setActionHandler(action, fn); } catch { } };
+    handle('play', () => audio.play());
+    handle('pause', () => audio.pause());
+    handle('nexttrack', () => step(1));
+    handle('previoustrack', () => step(-1));
+    handle('seekto', d => { audio.currentTime = d.seekTime; });
+}
+
 async function start() {
     applyAccent();
     try {
@@ -855,12 +899,9 @@ async function start() {
         repeatMode = p.repeatMode || 0;
     } catch { }
     restore();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
     show('listen');
 }
-
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && activeView === 'search') show(lastView);
-});
 
 document.querySelector('.brand').addEventListener('click', e => {
     e.preventDefault();
