@@ -235,8 +235,10 @@ const ACCENTS = { periwinkle: '#c4c9ff', rose: '#f2c4d6', sage: '#bfe3cf' };
 let installEvt = null;
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 let recent = [];
-let sb= null;
+let sb = null;
 let user = null;
+let plUpdated = Number(localStorage.getItem('nyx.plUpdated')) || 0;
+let pushTimer;
 try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
@@ -302,6 +304,7 @@ view.addEventListener('click', e => {
         if (installEvt) { installEvt.prompt(); installEvt = null; }
         else toast('iPhone: tap Share, then Add to Home Screen. Android: browser menu, then Install app.', 6000);
     }
+    if (act === 'syncnow') pullState().then(() => toast('Playlists synced'));
     if (act === 'newpl') plForm(null);
     if (act === 'openpl') { openPl = btn.dataset.id; show('playlists'); }
     if (act === 'plback') { openPl = null; show('playlists'); }
@@ -648,7 +651,14 @@ function resultsHTML() {
         + (ar.length ? `<p class="lbl">Artists</p><div class="list">${ar.map(g => groupRow('artist', g)).join('')}</div>` : '');
 }
 
-const savePl = () => localStorage.setItem('nyx.playlists', JSON.stringify(allPl));
+function savePl(touch = true) {
+    localStorage.setItem('nyx.playlists', JSON.stringify(allPl));
+    if (!touch) return;
+    plUpdated = Date.now();
+    localStorage.setItem('nyx.plUpdated', String(plUpdated));
+    pushSoon();
+}
+
 const plSongs = p => p.ids.map(id => songs.find(t => t.id === id)).filter(Boolean);
 const dlg = document.getElementById('dlg');
 
@@ -901,9 +911,10 @@ async function initCloud() {
     sb = window.supabase.createClient(c.url, c.key);
     const { data } = await sb.auth.getSession();
     user = data.session ? data.session.user : null;
-    sb.auth.onAuthStateChange((_event, session) => {
+    sb.auth.onAuthStateChange((event, session) => {
         user = session ? session.user : null;
         if (activeView === 'settings') show('settings');
+        if (user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) setTimeout(pullState, 0);
     });
     if (activeView === 'settings') show('settings');
 }
@@ -928,7 +939,7 @@ function cloudHTML() {
     if (!sb) return setRow('Cloud sync', 'Add your Supabase keys in config.js to turn it on.', '');
     if (user) {
         return setRow('Account', esc(user.email), '<button class="btn" data-action="signout">Sign out</button>')
-            + setRow('Sync library', 'Coming in the next step', '');
+             + setRow('Sync playlists', 'Saved automatically. Use this to refresh now.', '<button class="btn" data-action="syncnow">Sync now</button>');
     }
     return `
         <form id="auth" class="auth">
@@ -946,6 +957,47 @@ view.addEventListener('submit', e => {
     e.preventDefault();
     const f = new FormData(e.target);
     signIn(f.get('email').trim(), f.get('password'));
+});
+
+function pushSoon() {
+    if (!sb || !user) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushState, 1200);
+}
+
+async function pushState() {
+    if (!sb || !user) return;
+    const { error } = await sb.from('nyx_state').upsert({
+        user_id: user.id,
+        data: { playlists: allPl },
+        updated: plUpdated
+    });
+    if (error) console.error('Could not save playlists', error);
+}
+
+async function pullState() {
+    if (!sb || !user) return;
+    if (!plUpdated && allPl.length) {
+        plUpdated = Date.now();
+        localStorage.setItem('nyx.plUpdated', String(plUpdated));
+    }
+    const { data, error } = await sb.from('nyx_state').select('data, updated').maybeSingle();
+    if (error) return console.error('Could not load playlists', error);
+    const remoteAt = data ? Number(data.updated) : 0;
+    if (remoteAt > plUpdated) {
+        allPl = (data.data && data.data.playlists) || [];
+        plUpdated = remoteAt;
+        localStorage.setItem('nyx.plUpdated', String(plUpdated));
+        savePl(false);
+        if (openPl && !allPl.some(p => p.id === openPl)) openPl = null;
+        if (activeView === 'playlists' || activeView === 'settings') show(activeView);
+    } else if (plUpdated > remoteAt) {
+        await pushState();
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pullState();
 });
 
 async function start() {
