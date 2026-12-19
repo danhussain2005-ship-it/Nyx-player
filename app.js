@@ -159,6 +159,10 @@ const screens = {
             ${setRow('Clear library', 'Remove every song from this device', '<button class="btn" data-action="clearlib">Clear library</button>')}
         </section>
         <section class="panel">
+            <h2>Cloud &amp; Sync</h2>
+            ${cloudHTML()}
+        </section>
+        <section class="panel">
             <h2>Appearance</h2>
             ${setRow('Accent colour', '', `<div class="sw">${Object.entries(ACCENTS).map(([k, c]) =>
         `<button style="background:${c}" aria-label="${k}" aria-pressed="${opts.accent === k}" data-action="accent" data-key="${k}"></button>`).join('')}</div>`)}
@@ -231,6 +235,8 @@ const ACCENTS = { periwinkle: '#c4c9ff', rose: '#f2c4d6', sage: '#bfe3cf' };
 let installEvt = null;
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 let recent = [];
+let sb= null;
+let user = null;
 try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
@@ -325,6 +331,14 @@ view.addEventListener('click', e => {
         applyAccent();
         show('settings');
     }
+    if (act === 'signup') {
+        const form = document.getElementById('auth');
+        if (form.reportValidity()) {
+            const f = new FormData(form);
+            signUp(f.get('email').trim(), f.get('password'));
+        }
+    }
+    if (act === 'signout') signOut();
     if (act === 'clearlib') clearLibrary();
     if (btn.dataset.action === 'back') show(lastView);
     if (btn.dataset.action === 'import') picker.click();
@@ -881,6 +895,59 @@ if ('mediaSession' in navigator) {
     handle('seekto', d => { audio.currentTime = d.seekTime; });
 }
 
+async function initCloud() {
+    const c = window.NYX_CONFIG;
+    if (!c || !c.url || !c.key || c.key.includes('PASTE') || !window.supabase) return;
+    sb = window.supabase.createClient(c.url, c.key);
+    const { data } = await sb.auth.getSession();
+    user = data.session ? data.session.user : null;
+    sb.auth.onAuthStateChange((_event, session) => {
+        user = session ? session.user : null;
+        if (activeView === 'settings') show('settings');
+    });
+    if (activeView === 'settings') show('settings');
+}
+
+async function signIn(email, password) {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    toast(error ? error.message : 'Signed in', 4000);
+}
+
+async function signUp(email, password) {
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if (error) return toast(error.message, 5000);
+    toast(data.session ? 'Account created' : 'Check your email to confirm, then sign in.', 5000);
+}
+
+async function signOut() {
+    await sb.auth.signOut();
+    toast('Signed out');
+}
+
+function cloudHTML() {
+    if (!sb) return setRow('Cloud sync', 'Add your Supabase keys in config.js to turn it on.', '');
+    if (user) {
+        return setRow('Account', esc(user.email), '<button class="btn" data-action="signout">Sign out</button>')
+            + setRow('Sync library', 'Coming in the next step', '');
+    }
+    return `
+        <form id="auth" class="auth">
+            <label>Email<input type="email" name="email" required autocomplete="email"></label>
+            <label>Password<input type="password" name="password" required minlength="6" autocomplete="current-password"></label>
+            <div class="acts">
+                <button class="pri">Sign in</button>
+                <button type="button" class="btn" data-action="signup">Create account</button>
+            </div>
+        </form>`;
+}
+
+view.addEventListener('submit', e => {
+    if (e.target.id !== 'auth') return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    signIn(f.get('email').trim(), f.get('password'));
+});
+
 async function start() {
     applyAccent();
     try {
@@ -901,6 +968,7 @@ async function start() {
     restore();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
     show('listen');
+    initCloud();
 }
 
 document.querySelector('.brand').addEventListener('click', e => {

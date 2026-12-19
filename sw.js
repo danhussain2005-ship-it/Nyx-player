@@ -1,4 +1,4 @@
-const CACHE = 'nyx-v2';
+const CACHE = 'nyx-v3';
 const SHELL = [
     './',
     'index.html',
@@ -10,6 +10,7 @@ const SHELL = [
     'assets/icons/maskable-512.png',
     'assets/music.png',
     'assets/settings.png',
+    'config.js'
 
 
 ];

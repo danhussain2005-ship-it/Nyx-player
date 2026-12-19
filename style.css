@@ -747,3 +747,20 @@ dialog input[type=text], dialog textarea {
 .sw button[aria-pressed=true] { 
     border-color: var(--text); 
 }
+
+.auth { 
+    display: grid; 
+    gap: 12px; 
+    padding-top: 12px; 
+    border-top: 1px solid var(--line); 
+}
+
+.auth input {
+    width: 100%; 
+    padding: 10px 12px; 
+    border: 1px solid var(--line); 
+    border-radius: 10px;
+    background: var(--glass); 
+    color: var(--text); 
+    font: inherit;
+}
