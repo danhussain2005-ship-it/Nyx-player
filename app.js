@@ -240,6 +240,7 @@ let user = null;
 let plUpdated = Number(localStorage.getItem('nyx.plUpdated')) || 0;
 let pushTimer;
 let syncing = false
+let syncAgain = false
 let syncMsg = ''
 let pendingDel = []
 try { pendingDel = JSON.parse(localStorage.getItem('nyx.del')) || []; } catch { }
@@ -1020,32 +1021,18 @@ async function dropLocal(t, touch = true) {
 }
 
 async function removeSong(t) {
-    if (!confirm(`Delete “${t.title}” from your library? This can't be undone.`)) return;
-    await deleteSong(t.id);
-    songs = songs.filter(x => x.id !== t.id);
-    allPl.forEach(p => { p.ids = p.ids.filter(id => id !== t.id); });
-    savePl();
-    queue = queue.filter(id => id !== t.id);
-    if (source) source = source.filter(id => id !== t.id);
-    if (current && current.id === t.id) {
-        if (audio.src) URL.revokeObjectURL(audio.src);
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-        current = null;
-        queue = [];
-        qi = -1;
-        localStorage.removeItem('nyx.session');
-    } else {
-        qi = current ? queue.indexOf(current.id) : -1;
-    }
-    if (t.cover) URL.revokeObjectURL(t.cover);
+    const cloud = user && t.synced;
+    if (!confirm(`Delete “${t.title}” from your library${cloud ? ' and from the cloud' : ''}? This can't be undone.`)) return;
+    if (t.synced) markDeleted(t.id);
+    await dropLocal(t);
     toast('Song deleted');
     show(activeView);
+    if (user) syncSongs();
 }
 
 async function syncSongs(manual) {
-    if (!sb || !user || syncing) return;
+    if (!sb || !user) return;
+    if (syncing) { syncAgain = true; return; }
     syncing = true;
     let fail = 0, changed = false, lastErr = '';
     try {
@@ -1054,16 +1041,25 @@ async function syncSongs(manual) {
         const { data: rows, error } = await sb.from('songs').select('*');
         if (error) throw error;
         const remote = new Map(rows.map(r => [r.id, r]));
-
-        for (const id of pendingDel) {
+        const todo = [...pendingDel];
+        const done = [];
+        for (const id of todo) {
             const r = remote.get(id);
-            if (!r) continue;
-            await bucket.remove([r.path]);
-            await sb.from('songs').delete().eq('id', id);
-            remote.delete(id);
+            if (r) {
+                const { error: d1 } = await bucket.remove([r.path]);
+                const { data: gone, error: d2 } = await sb.from('songs').delete().eq('id', id).select('id');
+                if (d1 || d2 || !gone || !gone.length) {
+                    fail++;
+                    lastErr = (d1 || d2 || { message: 'Could not delete from the cloud' }).message;
+                    console.error('Cloud delete failed', d1, d2, gone);
+                    continue;
+                }
+                remote.delete(id);
+            }
+            done.push(id);
         }
-        pendingDel = [];
-        localStorage.setItem('nyx.del', '[]');
+        pendingDel = pendingDel.filter(id => !done.includes(id));
+        localStorage.setItem('nyx.del', JSON.stringify(pendingDel));
 
         for (const t of songs.filter(t => t.synced && !remote.has(t.id))) {
             await dropLocal(t, false);
@@ -1084,7 +1080,7 @@ async function syncSongs(manual) {
                 upsert: true,
                 contentType: t.file.type || 'audio/mpeg'
             });
-            if (e1) { fail++; lastErr = e1.message; console.error(e1); continue; }            
+            if (e1) { fail++; lastErr = e1.message; console.error(e1); continue; }
             const { error: e2 } = await sb.from('songs').upsert({
                 id: t.id,
                 user_id: user.id,
@@ -1098,17 +1094,19 @@ async function syncSongs(manual) {
                 added: t.added,
                 path
             });
-            if (e2) { fail++; lastErr = e2.message; console.error(e2); continue; }            
+            if (e2) { fail++; lastErr = e2.message; console.error(e2); continue; }
             t.synced = true;
             await saveSong(t);
         }
 
-        const down = [...remote.values()].filter(r => !songs.some(t => t.id === r.id || t.key === r.sig));
+        const down = [...remote.values()].filter(r =>
+            !pendingDel.includes(r.id) && !songs.some(t => t.id === r.id || t.key === r.sig));
         n = 0;
         for (const r of down) {
+            if (pendingDel.includes(r.id)) continue;
             say(`Downloading ${++n} of ${down.length}…`);
             const { data: blob, error: e3 } = await bucket.download(r.path);
-            if (e3) { fail++; lastErr = e3.message; console.error(e3); continue; }            
+            if (e3) { fail++; lastErr = e3.message; console.error(e3); continue; }
             const tags = await readTags(blob);
             const coverBlob = tags.picture
                 ? new Blob([new Uint8Array(tags.picture.data)], { type: tags.picture.format || 'image/jpeg' })
@@ -1134,10 +1132,14 @@ async function syncSongs(manual) {
         if (changed && activeView !== 'search') show(activeView);
     } catch (err) {
         console.error(err);
-        say('Sync failed: ' + (err.message || 'check your connection'));        
+        say('Sync failed: ' + (err.message || 'check your connection'));
         if (manual) toast('Sync failed', 4000);
     } finally {
         syncing = false;
+        if (syncAgain){
+            syncAgain = false
+            syncSongs()
+        }
     }
 }
 
