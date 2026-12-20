@@ -764,3 +764,11 @@ dialog input[type=text], dialog textarea {
     color: var(--text); 
     font: inherit;
 }
+
+.row2:hover,.row2:has(.row.on) { 
+    background: var(--glass-strong); 
+}
+
+.row2 .row:hover,.row2 .row.on { 
+    background: none; 
+}

@@ -239,6 +239,10 @@ let sb = null;
 let user = null;
 let plUpdated = Number(localStorage.getItem('nyx.plUpdated')) || 0;
 let pushTimer;
+let syncing = false
+let syncMsg = ''
+let pendingDel = []
+try { pendingDel = JSON.parse(localStorage.getItem('nyx.del')) || []; } catch { }
 try { recent = JSON.parse(localStorage.getItem('nyx.recent')) || []; } catch { }
 
 const esc = s => String(s).replace(/[&<>"']/g, c =>
@@ -304,7 +308,7 @@ view.addEventListener('click', e => {
         if (installEvt) { installEvt.prompt(); installEvt = null; }
         else toast('iPhone: tap Share, then Add to Home Screen. Android: browser menu, then Install app.', 6000);
     }
-    if (act === 'syncnow') pullState().then(() => toast('Playlists synced'));
+    if (act === 'syncnow') syncAll(true);
     if (act === 'newpl') plForm(null);
     if (act === 'openpl') { openPl = btn.dataset.id; show('playlists'); }
     if (act === 'plback') { openPl = null; show('playlists'); }
@@ -461,7 +465,9 @@ async function addFiles(files) {
             duration: await getDuration(file),
             coverBlob,
             cover: coverBlob ? URL.createObjectURL(coverBlob) : '',
-            added: Date.now()
+            added: Date.now(),
+            ext: (file.name.split('.').pop() || '').toUpperCase(),
+            synced: false
         };
         await saveSong(track);
         songs.push(track);
@@ -471,6 +477,7 @@ async function addFiles(files) {
     if (!first) return;
     if (!current) playTrack(first);
     else show(activeView);
+    if (user) syncSongs()
 }
 
 function load(track) {
@@ -795,31 +802,6 @@ function playlistMenu(btn, t) {
         : [['Create a playlist first', () => { openPl = null; show('playlists'); }]]);
 }
 
-async function removeSong(t) {
-    if (!confirm(`Delete “${t.title}” from your library? This can't be undone.`)) return;
-    await deleteSong(t.id);
-    songs = songs.filter(x => x.id !== t.id);
-    allPl.forEach(p => { p.ids = p.ids.filter(id => id !== t.id); });
-    savePl();
-    queue = queue.filter(id => id !== t.id);
-    if (source) source = source.filter(id => id !== t.id);
-    if (current && current.id === t.id) {
-        if (audio.src) URL.revokeObjectURL(audio.src);
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-        current = null;
-        queue = [];
-        qi = -1;
-        localStorage.removeItem('nyx.session');
-    } else {
-        qi = current ? queue.indexOf(current.id) : -1;
-    }
-    if (t.cover) URL.revokeObjectURL(t.cover);
-    toast('Song deleted');
-    show(activeView);
-}
-
 function trackMenu(btn, t) {
     openMenu(btn, [
         ['Play next', () => queueNext(t)],
@@ -853,8 +835,11 @@ const switchHTML = (key, label) =>
 
 async function clearLibrary() {
     if (!songs.length) return toast('Your library is already empty.');
-    if (!confirm(`Remove all ${songs.length} songs from Nyx? This can't be undone.`)) return;
-    for (const t of songs) await deleteSong(t.id);
+    if (!confirm(`Remove all ${songs.length} songs from Nyx${user ? ' and from the cloud' : ''}? This can't be undone.`)) return;
+    for (const t of songs) {
+        if (t.synced) markDeleted(t.id);
+        await deleteSong(t.id);
+    }
     songs.forEach(t => t.cover && URL.revokeObjectURL(t.cover));
     if (audio.src) URL.revokeObjectURL(audio.src);
     audio.pause();
@@ -870,6 +855,7 @@ async function clearLibrary() {
     localStorage.removeItem('nyx.session');
     toast('Library cleared');
     show('settings');
+    if (user) syncSongs();
 }
 
 window.addEventListener('beforeinstallprompt', e => {
@@ -914,7 +900,7 @@ async function initCloud() {
     sb.auth.onAuthStateChange((event, session) => {
         user = session ? session.user : null;
         if (activeView === 'settings') show('settings');
-        if (user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) setTimeout(pullState, 0);
+        if (user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) setTimeout(() => syncAll(false), 0);
     });
     if (activeView === 'settings') show('settings');
 }
@@ -939,7 +925,7 @@ function cloudHTML() {
     if (!sb) return setRow('Cloud sync', 'Add your Supabase keys in config.js to turn it on.', '');
     if (user) {
         return setRow('Account', esc(user.email), '<button class="btn" data-action="signout">Sign out</button>')
-             + setRow('Sync playlists', 'Saved automatically. Use this to refresh now.', '<button class="btn" data-action="syncnow">Sync now</button>');
+            + setRow('Sync library', `<span id="syncs">${esc(syncMsg || 'Songs and playlists')}</span>`, '<button class="btn" data-action="syncnow">Sync now</button>');
     }
     return `
         <form id="auth" class="auth">
@@ -997,8 +983,168 @@ async function pullState() {
 }
 
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) pullState();
+    if (!document.hidden) syncAll(false);
 });
+
+function say(msg) {
+    syncMsg = msg;
+    const el = document.getElementById('syncs');
+    if (el) el.textContent = msg;
+}
+
+function markDeleted(id) {
+    if (!pendingDel.includes(id)) pendingDel.push(id);
+    localStorage.setItem('nyx.del', JSON.stringify(pendingDel));
+}
+
+async function dropLocal(t, touch = true) {
+    await deleteSong(t.id);
+    songs = songs.filter(x => x.id !== t.id);
+    allPl.forEach(p => { p.ids = p.ids.filter(id => id !== t.id); });
+    savePl(touch);
+    queue = queue.filter(id => id !== t.id);
+    if (source) source = source.filter(id => id !== t.id);
+    if (current && current.id === t.id) {
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        current = null;
+        queue = [];
+        qi = -1;
+        localStorage.removeItem('nyx.session');
+    } else {
+        qi = current ? queue.indexOf(current.id) : -1;
+    }
+    if (t.cover) URL.revokeObjectURL(t.cover);
+}
+
+async function removeSong(t) {
+    if (!confirm(`Delete “${t.title}” from your library? This can't be undone.`)) return;
+    await deleteSong(t.id);
+    songs = songs.filter(x => x.id !== t.id);
+    allPl.forEach(p => { p.ids = p.ids.filter(id => id !== t.id); });
+    savePl();
+    queue = queue.filter(id => id !== t.id);
+    if (source) source = source.filter(id => id !== t.id);
+    if (current && current.id === t.id) {
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        current = null;
+        queue = [];
+        qi = -1;
+        localStorage.removeItem('nyx.session');
+    } else {
+        qi = current ? queue.indexOf(current.id) : -1;
+    }
+    if (t.cover) URL.revokeObjectURL(t.cover);
+    toast('Song deleted');
+    show(activeView);
+}
+
+async function syncSongs(manual) {
+    if (!sb || !user || syncing) return;
+    syncing = true;
+    let fail = 0, changed = false, lastErr = '';
+    try {
+        say('Syncing…');
+        const bucket = sb.storage.from('music');
+        const { data: rows, error } = await sb.from('songs').select('*');
+        if (error) throw error;
+        const remote = new Map(rows.map(r => [r.id, r]));
+
+        for (const id of pendingDel) {
+            const r = remote.get(id);
+            if (!r) continue;
+            await bucket.remove([r.path]);
+            await sb.from('songs').delete().eq('id', id);
+            remote.delete(id);
+        }
+        pendingDel = [];
+        localStorage.setItem('nyx.del', '[]');
+
+        for (const t of songs.filter(t => t.synced && !remote.has(t.id))) {
+            await dropLocal(t, false);
+            changed = true;
+        }
+
+        for (const t of songs) {
+            if (!t.synced && remote.has(t.id)) { t.synced = true; await saveSong(t); }
+        }
+
+        const remoteKeys = new Set([...remote.values()].map(r => r.sig));
+        const up = songs.filter(t => !t.synced && !remoteKeys.has(t.key));
+        let n = 0;
+        for (const t of up) {
+            say(`Uploading ${++n} of ${up.length}…`);
+            const path = `${user.id}/${t.id}`;
+            const { error: e1 } = await bucket.upload(path, t.file, {
+                upsert: true,
+                contentType: t.file.type || 'audio/mpeg'
+            });
+            if (e1) { fail++; lastErr = e1.message; console.error(e1); continue; }            
+            const { error: e2 } = await sb.from('songs').upsert({
+                id: t.id,
+                user_id: user.id,
+                title: t.title,
+                artist: t.artist,
+                album: t.album,
+                ext: t.ext || ((t.file.name || '').split('.').pop() || '').toUpperCase(),
+                sig: t.key,
+                duration: t.duration,
+                size: t.file.size,
+                added: t.added,
+                path
+            });
+            if (e2) { fail++; lastErr = e2.message; console.error(e2); continue; }            
+            t.synced = true;
+            await saveSong(t);
+        }
+
+        const down = [...remote.values()].filter(r => !songs.some(t => t.id === r.id || t.key === r.sig));
+        n = 0;
+        for (const r of down) {
+            say(`Downloading ${++n} of ${down.length}…`);
+            const { data: blob, error: e3 } = await bucket.download(r.path);
+            if (e3) { fail++; lastErr = e3.message; console.error(e3); continue; }            
+            const tags = await readTags(blob);
+            const coverBlob = tags.picture
+                ? new Blob([new Uint8Array(tags.picture.data)], { type: tags.picture.format || 'image/jpeg' })
+                : null;
+            const track = {
+                id: r.id, key: r.sig, file: blob,
+                title: r.title, artist: r.artist || 'Unknown artist', album: r.album || 'Singles',
+                ext: r.ext, duration: r.duration, size: r.size, added: r.added,
+                coverBlob, cover: coverBlob ? URL.createObjectURL(coverBlob) : '',
+                synced: true
+            };
+            await saveSong(track);
+            songs.push(track);
+            changed = true;
+        }
+        songs.sort((a, b) => a.added - b.added);
+
+        const when = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        say(fail
+            ? `Synced with ${fail} problem${fail > 1 ? 's' : ''} at ${when}. ${lastErr}`
+            : `Synced at ${when}`);
+        if (manual) toast(fail ? 'Sync finished with some problems' : 'Library synced');
+        if (changed && activeView !== 'search') show(activeView);
+    } catch (err) {
+        console.error(err);
+        say('Sync failed: ' + (err.message || 'check your connection'));        
+        if (manual) toast('Sync failed', 4000);
+    } finally {
+        syncing = false;
+    }
+}
+
+async function syncAll(manual) {
+    await pullState();
+    await syncSongs(manual);
+}
 
 async function start() {
     applyAccent();
