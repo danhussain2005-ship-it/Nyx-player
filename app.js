@@ -1,14 +1,34 @@
 const view = document.getElementById('view');
 const tabs = document.querySelectorAll('.tabs button');
+const isPlaying = () => !!current && !audio.paused;
+
+const fileExt = t =>
+    t.ext || (t.file && t.file.name ? t.file.name.split('.').pop().toUpperCase() : '') || 'AUDIO';
+
+const statusText = () =>
+    current ? `${fileExt(current)} · ${isPlaying() ? 'PLAYING' : 'PAUSED'}` : 'NO TRACK LOADED';
 
 const screens = {
     listen: () => `
         <section class="listen">
-           <div class="art">${current && current.cover ? `<img src="${current.cover}" alt="">` : icon('note', 48)}</div>
-        <div class="meta">
-            <h1>${current ? esc(current.title) : 'Nothing Playing'}</h1>
-            <p class="by">${current ? esc(current.artist) + ' · ' + esc(current.album) : 'Add music to begin'}</p>
-        </div>
+                       <div class="turntable${isPlaying() ? ' is-playing' : ''}">
+                <div class="vinyl" data-action="toggle" aria-hidden="true">
+                    <div class="vinyl-sheen"></div>
+                    <div class="vinyl-label">
+                        <span>33⅓ RPM</span>
+                        <span class="spindle"></span>
+                        <span>NYX · A1</span>
+                    </div>
+                </div>
+                <button class="tonearm" data-action="toggle" aria-label="${isPlaying() ? 'Pause' : 'Play'}">
+                    <span class="pivot"></span><span class="arm"></span><span class="stylus"></span>
+                </button>
+            </div>
+            <div class="meta">
+                <h1>${current ? esc(current.title) : 'Nothing Playing'}</h1>
+                <p class="by">${current ? esc(current.artist) + ' · ' + esc(current.album) : 'Add music to begin'}</p>
+                <p class="status${isPlaying() ? ' on' : ''}" id="status"><i></i><span id="statusTxt">${statusText()}</span></p>
+            </div>
             <div class="deck">
                 <div class="seekrow">
                     <span class="time" id="tc">00:00</span>
@@ -356,11 +376,26 @@ view.addEventListener('click', e => {
     if (btn.dataset.action === 'repeat') cycleRepeat();
 });
 
+function refreshPlayState() {
+    const playing = isPlaying();
+    const tt = document.querySelector('.turntable');
+    if (tt) tt.classList.toggle('is-playing', playing);
+    const st = document.getElementById('status');
+    if (st) {
+        st.classList.toggle('on', playing);
+        document.getElementById('statusTxt').textContent = statusText();
+    }
+    const arm = document.querySelector('.tonearm');
+    if (arm) arm.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+
 function refreshPlayButton() {
     const pp = document.querySelector('.pp');
-    if (!pp) return;
-    pp.innerHTML = icon(audio.paused ? 'play' : 'pause', 24);
-    pp.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+    if (pp) {
+        pp.innerHTML = icon(audio.paused ? 'play' : 'pause', 24);
+        pp.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+    }
+    refreshPlayState();
 }
 
 const fmt = s => {
