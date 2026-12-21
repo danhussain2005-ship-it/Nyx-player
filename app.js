@@ -231,7 +231,7 @@ let openPl = null;
 let source = null;
 let opts = { autoplay: true, resume: true, accent: 'periwinkle' };
 try { Object.assign(opts, JSON.parse(localStorage.getItem('nyx.settings')) || {}); } catch { }
-const ACCENTS = { periwinkle: '#c4c9ff', rose: '#f2c4d6', sage: '#bfe3cf' };
+const ACCENTS = { periwinkle: '#c6bfff', rose: '#f2c4d6', sage: '#bfe3cf' };
 let installEvt = null;
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 let recent = [];
