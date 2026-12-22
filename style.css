@@ -1336,10 +1336,139 @@ body {
 }
 
 .vinyl {
-    touch-action: none;   
-    user-select: none;    
-    cursor: grab;        
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
 }
+
 .vinyl:active {
-    cursor: grabbing;    
+    cursor: grabbing;
+}
+
+.vinyl-sheen {
+    background: conic-gradient(from 0deg,
+            transparent 0 18deg,
+            hsla(var(--hue), 90%, 80%, .22) 44deg,
+            transparent 78deg 196deg,
+            hsla(var(--hue), 90%, 80%, .14) 228deg,
+            transparent 262deg);
+}
+
+.dust {
+    background: linear-gradient(90deg,
+            transparent,
+            hsla(var(--hue), 90%, 70%, .10),
+            hsla(calc(var(--hue) - 35), 90%, 65%, .08),
+            transparent);
+}
+
+@media (max-width: 768px) and (max-height: 900px) {
+    .topbar {
+        padding: 10px 16px;
+    }
+
+    .turntable {
+        --d: 200px;
+        --arm-scale: .69;
+    }
+
+    .listen {
+        gap: 14px;
+    }
+
+    .meta h1 {
+        font-size: 22px;
+    }
+
+    .by {
+        margin-top: 2px;
+    }
+
+    .status {
+        margin-top: 8px;
+    }
+
+    .deck {
+        padding: 10px 14px;
+    }
+
+    .ctl {
+        gap: 8px;
+        margin-top: 6px;
+    }
+
+    .pp {
+        width: 56px;
+        height: 56px;
+    }
+
+}
+
+.upnext {
+    display: none;
+}
+
+@media (min-width: 1200px) {
+
+    .upnext {
+        display: grid;
+        gap: 10px;
+        position: fixed;
+        top: 92px;
+        right: 24px;
+        width: 200px;
+        text-align: left;
+    }
+
+    .upnext p {
+        font: 500 11px var(--mono);
+        letter-spacing: .14em;
+        color: var(--muted);
+    }
+
+    .upnext button,
+    .upnext .now {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        color: var(--muted);
+        text-align: left;
+    }
+
+    .upnext span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .upnext i {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .2);
+    }
+
+    .upnext button:hover {
+        color: var(--text);
+    }
+
+    .upnext .now {
+        color: var(--text);
+    }
+
+    .upnext .now i {
+        background: hsl(var(--hue), 90%, 75%);
+        box-shadow: 0 0 8px hsl(var(--hue), 90%, 70%);
+    }
+}
+
+@media (max-width: 768px) {
+    .turntable::before, .deck, .status, .list, .panel, .sbox,
+    .actions .ibtn, .actions .btn {
+        -webkit-backdrop-filter: none;   /* blur off (Safari) */
+        backdrop-filter: none;           /* blur is costly on phones */
+    }
+    .dust { display: none; }             /* drop the large blurred band */
 }

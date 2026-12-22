@@ -28,6 +28,25 @@ function refreshMute() {
     if (v) v.style.setProperty('--p', (audio.muted ? 0 : audio.volume * 100) + '%');
 }
 
+function upNextHTML() {
+    if (!current) return '';                             
+    const next = queue.slice(qi + 1, qi + 5)          
+        .map(id => songs.find(t => t.id === id))          
+        .filter(Boolean);                                
+    const row = t => `
+        <button data-jump="${t.id}">
+            <i></i><span>${esc(t.title)}</span>
+        </button>`;                                      
+    return `
+        <aside class="upnext" aria-label="Up next">
+            <p>UP NEXT</p>
+            <div class="now" aria-current="true">
+                <i></i><span>${esc(current.title)}</span>
+            </div>
+            ${next.map(row).join('')}
+        </aside>`;                                        
+}
+
 const screens = {
     listen: () => `
         <section class="listen">
@@ -75,6 +94,7 @@ const screens = {
                     </div>
                 </div>
             </div>
+            ${upNextHTML()}
         </section>`,
     library: () => songs.length ? `
         <div class="head">
@@ -1231,78 +1251,102 @@ async function syncAll(manual) {
     await syncSongs(manual);
 }
 
-let angle = 0;          
-let lastFrame = 0;      
-let scrubbed = false;   
-const calm = matchMedia('(prefers-reduced-motion: reduce)'); 
+let angle = 0;
+let lastFrame = 0;
+let scrubbed = false;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 function turnRecord() {
-    const v = document.querySelector('.vinyl');          
-    if (v) v.style.transform = `rotate(${angle}deg)`;    
+    const v = document.querySelector('.vinyl');
+    if (v) v.style.transform = `rotate(${angle}deg)`;
 }
 
 function spin(now) {
-    const passed = Math.min(now - lastFrame, 100);       
-    lastFrame = now;                                    
+    const passed = Math.min(now - lastFrame, 100);
+    lastFrame = now;
     if (isPlaying() && !drag && !calm.matches) {
-        angle = (angle + passed * 0.15) % 360;          
+        angle = (angle + passed * 0.15) % 360;
     }
-    turnRecord();                                        
-    requestAnimationFrame(spin);                         
+    turnRecord();
+    paintHue(now)
+    requestAnimationFrame(spin);
 }
-requestAnimationFrame(spin);                            
+requestAnimationFrame(spin);
 
 function pointerAngle(e, box) {
-    const x = e.clientX - (box.left + box.width / 2);    
-    const y = e.clientY - (box.top + box.height / 2);    
-    return Math.atan2(y, x) * 180 / Math.PI;            
+    const x = e.clientX - (box.left + box.width / 2);
+    const y = e.clientY - (box.top + box.height / 2);
+    return Math.atan2(y, x) * 180 / Math.PI;
 }
 
 view.addEventListener('pointerdown', e => {
-    const v = e.target.closest('.vinyl');                
-    if (!v || e.button !== 0) return;                   
-    scrubbed = false;                                    
-    const box = v.getBoundingClientRect();               
-    drag = { box, last: pointerAngle(e, box), moved: 0 }; 
+    const v = e.target.closest('.vinyl');
+    if (!v || e.button !== 0) return;
+    scrubbed = false;
+    const box = v.getBoundingClientRect();
+    drag = { box, last: pointerAngle(e, box), moved: 0 };
 });
 
 window.addEventListener('pointermove', e => {
-    if (!drag) return;                                   
-    const a = pointerAngle(e, drag.box);                
-    const delta = ((a - drag.last + 540) % 360) - 180;   
-    drag.last = a;                                       
-    drag.moved += Math.abs(delta);                       
-    angle += delta;                                      
-    if (drag.moved < 6) return;                          
-    scrubbed = true;                                     
+    if (!drag) return;
+    const a = pointerAngle(e, drag.box);
+    const delta = ((a - drag.last + 540) % 360) - 180;
+    drag.last = a;
+    drag.moved += Math.abs(delta);
+    angle += delta;
+    if (drag.moved < 6) return;
+    scrubbed = true;
     if (audio.duration) {
-        const t = audio.currentTime + delta / 360 * 10;  
-        audio.currentTime = Math.min(audio.duration, Math.max(0, t)); 
-        updateProgress();                               
+        const t = audio.currentTime + delta / 360 * 10;
+        audio.currentTime = Math.min(audio.duration, Math.max(0, t));
+        updateProgress();
     }
 });
 
-const endDrag = () => { drag = null; };                 
-window.addEventListener('pointerup', endDrag);           
-window.addEventListener('pointercancel', endDrag);       
+const endDrag = () => { drag = null; };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
 
 view.addEventListener('click', e => {
-    if (scrubbed && e.target.closest('.vinyl')) e.stopPropagation(); 
-    scrubbed = false;                                    
-}, true);                                                
+    if (scrubbed && e.target.closest('.vinyl')) e.stopPropagation();
+    scrubbed = false;
+}, true);
 
 document.addEventListener('click', e => {
-    const b = e.target.closest('button');               
-    if (b && e.detail) b.blur();                       
+    const b = e.target.closest('button');
+    if (b && e.detail) b.blur();
 });
 
 document.addEventListener('keydown', e => {
-    if (e.code !== 'Space' || e.repeat) return;         
+    if (e.code !== 'Space' || e.repeat) return;
     if (e.target.closest('input, textarea, button, a, dialog')) return;
-    e.preventDefault();                                 
-    if (!audio.src) return picker.click();               
-    audio.paused ? audio.play() : audio.pause();         
+    e.preventDefault();
+    if (!audio.src) return picker.click();
+    audio.paused ? audio.play() : audio.pause();
 });
+
+const HUES = { periwinkle: 252, rose: 338, sage: 148 };
+let hue = HUES[opts.accent] || 252;
+let shownHue = null;
+let lastHue = 0;
+const phone = matchMedia('(max-width: 768px)');   
+
+function paintHue(now) {
+       if (now - lastHue < (phone.matches ? 200 : 50)) return; 
+    const passed = Math.min(now - lastHue, 250);            
+    lastHue = now;
+
+    if (rgbMode === 'off') {
+        hue = HUES[opts.accent] || 252;
+    } else if (isPlaying() && !calm.matches) {
+        hue = (hue + passed * 0.02) % 360;
+    }
+
+    const value = Math.round(hue);
+    if (value === shownHue) return;
+    shownHue = value;
+    document.documentElement.style.setProperty('--hue', value);
+}
 
 async function start() {
     applyAccent();
