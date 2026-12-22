@@ -1,4 +1,4 @@
-const CACHE = 'nyx-v5';
+const CACHE = 'nyx-v7';
 const SHELL = [
     './',
     'index.html',
@@ -10,6 +10,7 @@ const SHELL = [
     'assets/icons/maskable-512.png',
     'assets/music.png',
     'assets/settings.png',
+    'assets/vinyl-bg.png',
     'config.js'
 
 
@@ -33,6 +34,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
     const req = e.request;
+    if (req.url.includes('.supabase.co')) return;   
     if (req.method !== 'GET' || !req.url.startsWith('http')) return;
     e.respondWith(
         fetch(req)

@@ -8,10 +8,33 @@ const fileExt = t =>
 const statusText = () =>
     current ? `${fileExt(current)} · ${isPlaying() ? 'PLAYING' : 'PAUSED'}` : 'NO TRACK LOADED';
 
+let rgbMode = localStorage.getItem('nyx.rgb') === 'off' ? 'off' : 'live';
+
+const rgbLabel = () =>
+    rgbMode === 'off' ? 'RGB · OFF' : (isPlaying() ? 'RGB · LIVE' : 'RGB · HOLD');
+
+function refreshRgb() {
+    const b = document.getElementById('rgb');
+    if (!b) return;
+    b.classList.toggle('on', rgbMode !== 'off');
+    b.setAttribute('aria-pressed', String(rgbMode !== 'off'));
+    document.getElementById('rgbTxt').textContent = rgbLabel();
+}
+
+function refreshMute() {
+    const b = document.querySelector('[data-action=mute]');
+    if (b) b.classList.toggle('muted', audio.muted || audio.volume === 0);
+    const v = document.getElementById('vol');
+    if (v) v.style.setProperty('--p', (audio.muted ? 0 : audio.volume * 100) + '%');
+}
+
 const screens = {
     listen: () => `
         <section class="listen">
-                       <div class="turntable${isPlaying() ? ' is-playing' : ''}">
+            <div class="turntable${isPlaying() ? ' is-playing' : ''}">
+                    <i class="halo h1"></i>
+                    <i class="halo h2"></i>
+                    <i class="halo h3"></i>
                 <div class="vinyl" data-action="toggle" aria-hidden="true">
                     <div class="vinyl-sheen"></div>
                     <div class="vinyl-label">
@@ -36,10 +59,20 @@ const screens = {
                     <span class="time" id="td">00:00</span>
                 </div>
                 <div class="ctl">
-                    <button class="ibtn${shuffleOn ? ' act' : ''}" data-action="shuffle" aria-pressed="${shuffleOn}" aria-label="Shuffle">${icon('shuffle', 20)}</button>                    <button class="ibtn" data-action="prev" aria-label="Previous">${icon('prev')}</button>
-                    <button class="pp" data-action="toggle" aria-label="${audio.paused ? 'Play' : 'Pause'}">${icon(audio.paused ? 'play' : 'pause', 24)}</button>
-                    <button class="ibtn" data-action="next" aria-label="Next">${icon('next')}</button>
-                    <button class="ibtn${repeatMode ? ' act' : ''}" data-action="repeat" data-mode="${repeatMode === 2 ? 'one' : ''}" aria-label="${['Repeat off', 'Repeat all', 'Repeat one'][repeatMode]}">${icon('repeat', 20)}</button>                
+                    <div class="ctl-l">
+                        <button class="ibtn${audio.muted || audio.volume === 0 ? ' muted' : ''}" data-action="mute" aria-label="Mute">${icon('vol', 20)}</button>
+                        <input id="vol" type="range" min="0" max="1" step="0.01" value="${audio.volume}" aria-label="Volume" style="--p:${audio.muted ? 0 : audio.volume * 100}%">
+                    </div>
+                    <div class="ctl-c">
+                        <button class="ibtn${shuffleOn ? ' act' : ''}" data-action="shuffle" aria-pressed="${shuffleOn}" aria-label="Shuffle">${icon('shuffle', 20)}</button>
+                        <button class="ibtn" data-action="prev" aria-label="Previous">${icon('prev')}</button>
+                        <button class="pp" data-action="toggle" aria-label="${audio.paused ? 'Play' : 'Pause'}">${icon(audio.paused ? 'play' : 'pause', 26)}</button>
+                        <button class="ibtn" data-action="next" aria-label="Next">${icon('next')}</button>
+                        <button class="ibtn${repeatMode ? ' act' : ''}" data-action="repeat" data-mode="${repeatMode === 2 ? 'one' : ''}" aria-label="${['Repeat off', 'Repeat all', 'Repeat one'][repeatMode]}">${icon('repeat', 20)}</button>
+                    </div>
+                    <div class="ctl-r">
+                        <button class="rgb${rgbMode === 'off' ? '' : ' on'}" id="rgb" data-action="rgb" aria-pressed="${rgbMode !== 'off'}"><i></i><span id="rgbTxt">${rgbLabel()}</span></button>
+                    </div>
                 </div>
             </div>
         </section>`,
@@ -227,6 +260,7 @@ const ICONS = {
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
     more: 'M12 8a2 2 0 100-4 2 2 0 000 4zm0 2a2 2 0 100 4 2 2 0 000-4zm0 6a2 2 0 100 4 2 2 0 000-4z',
     gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+    vol: 'M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z',
 };
 
 const icon = (name, size = 22) =>
@@ -329,6 +363,12 @@ view.addEventListener('click', e => {
         if (installEvt) { installEvt.prompt(); installEvt = null; }
         else toast('iPhone: tap Share, then Add to Home Screen. Android: browser menu, then Install app.', 6000);
     }
+    if (act === 'mute') { audio.muted = !audio.muted; refreshMute(); }
+    if (act === 'rgb') {
+        rgbMode = rgbMode === 'off' ? 'live' : 'off';
+        localStorage.setItem('nyx.rgb', rgbMode);
+        refreshRgb();
+    }
     if (act === 'syncnow') syncAll(true);
     if (act === 'newpl') plForm(null);
     if (act === 'openpl') { openPl = btn.dataset.id; show('playlists'); }
@@ -387,12 +427,13 @@ function refreshPlayState() {
     }
     const arm = document.querySelector('.tonearm');
     if (arm) arm.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    refreshRgb();
 }
 
 function refreshPlayButton() {
     const pp = document.querySelector('.pp');
     if (pp) {
-        pp.innerHTML = icon(audio.paused ? 'play' : 'pause', 24);
+        pp.innerHTML = icon(audio.paused ? 'play' : 'pause', 26);
         pp.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
     }
     refreshPlayState();
@@ -426,6 +467,13 @@ view.addEventListener('input', e => {
         query = e.target.value;
         document.getElementById('results').innerHTML = resultsHTML();
         document.getElementById('clearQ').hidden = !query;
+        return;
+    }
+    if (e.target.id === 'vol') {
+        audio.volume = Number(e.target.value);
+        audio.muted = false;
+        localStorage.setItem('nyx.vol', String(audio.volume));
+        refreshMute();
         return;
     }
     if (e.target.id !== 'seek') return;
@@ -1171,7 +1219,7 @@ async function syncSongs(manual) {
         if (manual) toast('Sync failed', 4000);
     } finally {
         syncing = false;
-        if (syncAgain){
+        if (syncAgain) {
             syncAgain = false
             syncSongs()
         }
@@ -1182,6 +1230,79 @@ async function syncAll(manual) {
     await pullState();
     await syncSongs(manual);
 }
+
+let angle = 0;          
+let lastFrame = 0;      
+let scrubbed = false;   
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); 
+
+function turnRecord() {
+    const v = document.querySelector('.vinyl');          
+    if (v) v.style.transform = `rotate(${angle}deg)`;    
+}
+
+function spin(now) {
+    const passed = Math.min(now - lastFrame, 100);       
+    lastFrame = now;                                    
+    if (isPlaying() && !drag && !calm.matches) {
+        angle = (angle + passed * 0.15) % 360;          
+    }
+    turnRecord();                                        
+    requestAnimationFrame(spin);                         
+}
+requestAnimationFrame(spin);                            
+
+function pointerAngle(e, box) {
+    const x = e.clientX - (box.left + box.width / 2);    
+    const y = e.clientY - (box.top + box.height / 2);    
+    return Math.atan2(y, x) * 180 / Math.PI;            
+}
+
+view.addEventListener('pointerdown', e => {
+    const v = e.target.closest('.vinyl');                
+    if (!v || e.button !== 0) return;                   
+    scrubbed = false;                                    
+    const box = v.getBoundingClientRect();               
+    drag = { box, last: pointerAngle(e, box), moved: 0 }; 
+});
+
+window.addEventListener('pointermove', e => {
+    if (!drag) return;                                   
+    const a = pointerAngle(e, drag.box);                
+    const delta = ((a - drag.last + 540) % 360) - 180;   
+    drag.last = a;                                       
+    drag.moved += Math.abs(delta);                       
+    angle += delta;                                      
+    if (drag.moved < 6) return;                          
+    scrubbed = true;                                     
+    if (audio.duration) {
+        const t = audio.currentTime + delta / 360 * 10;  
+        audio.currentTime = Math.min(audio.duration, Math.max(0, t)); 
+        updateProgress();                               
+    }
+});
+
+const endDrag = () => { drag = null; };                 
+window.addEventListener('pointerup', endDrag);           
+window.addEventListener('pointercancel', endDrag);       
+
+view.addEventListener('click', e => {
+    if (scrubbed && e.target.closest('.vinyl')) e.stopPropagation(); 
+    scrubbed = false;                                    
+}, true);                                                
+
+document.addEventListener('click', e => {
+    const b = e.target.closest('button');               
+    if (b && e.detail) b.blur();                       
+});
+
+document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.repeat) return;         
+    if (e.target.closest('input, textarea, button, a, dialog')) return;
+    e.preventDefault();                                 
+    if (!audio.src) return picker.click();               
+    audio.paused ? audio.play() : audio.pause();         
+});
 
 async function start() {
     applyAccent();
@@ -1202,6 +1323,8 @@ async function start() {
     } catch { }
     restore();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+    const v = parseFloat(localStorage.getItem('nyx.vol'));
+    audio.volume = isNaN(v) ? 0.8 : Math.min(1, Math.max(0, v));
     show('listen');
     initCloud();
 }

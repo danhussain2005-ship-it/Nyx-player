@@ -12,7 +12,9 @@
     <script src="app.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Story+Script&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Story+Script&family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#090A0E">
     <link rel="icon" href="assets/icons/icon-192.png">
@@ -20,6 +22,14 @@
 </head>
 
 <body>
+    <div id="room-spill" aria-hidden="true">
+        <i class="stars s1"></i>
+        <i class="stars s2"></i>
+        <i class="pulsar p1"></i><i class="pulsar p2"></i><i class="pulsar p3"></i>
+        <i class="orbit o1"></i><i class="orbit o2"></i>
+        <i class="dust"></i>
+        <i class="nebula n2"></i>
+    </div>
     <header class="topbar">
         <a href="#listen" class="brand">Nyx</a>
         <div class="actions">
@@ -62,13 +72,4 @@
     <audio id="audio"></audio>
 </body>
 
-<div id="room-spill" aria-hidden="true">
-    <i class="stars s1"></i>
-    <i class="stars s2"></i>
-    <i class="pulsar p1"></i><i class="pulsar p2"></i><i class="pulsar p3"></i>
-    <i class="orbit o1"></i><i class="orbit o2"></i>
-    <i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
-    <i class="dust"></i>
-    <i class="nebula n1"></i><i class="nebula n2"></i>
-</div>
 </html>
