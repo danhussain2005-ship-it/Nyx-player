@@ -29,14 +29,14 @@ function refreshMute() {
 }
 
 function upNextHTML() {
-    if (!current) return '';                             
-    const next = queue.slice(qi + 1, qi + 5)          
-        .map(id => songs.find(t => t.id === id))          
-        .filter(Boolean);                                
+    if (!current) return '';
+    const next = queue.slice(qi + 1, qi + 5)
+        .map(id => songs.find(t => t.id === id))
+        .filter(Boolean);
     const row = t => `
         <button data-jump="${t.id}">
             <i></i><span>${esc(t.title)}</span>
-        </button>`;                                      
+        </button>`;
     return `
         <aside class="upnext" aria-label="Up next">
             <p>UP NEXT</p>
@@ -44,7 +44,7 @@ function upNextHTML() {
                 <i></i><span>${esc(current.title)}</span>
             </div>
             ${next.map(row).join('')}
-        </aside>`;                                        
+        </aside>`;
 }
 
 const screens = {
@@ -57,9 +57,8 @@ const screens = {
                 <div class="vinyl" data-action="toggle" aria-hidden="true">
                     <div class="vinyl-sheen"></div>
                     <div class="vinyl-label">
-                        <span>33⅓ RPM</span>
+                        <span class="spindle-art"></span>
                         <span class="spindle"></span>
-                        <span>NYX · A1</span>
                     </div>
                 </div>
                 <button class="tonearm" data-action="toggle" aria-label="${isPlaying() ? 'Pause' : 'Play'}">
@@ -244,9 +243,8 @@ const screens = {
             <h2>About</h2>
             ${isInstalled() ? '' : setRow('Install Nyx', 'Add it to your home screen', '<button class="btn" data-action="install">Install app</button>')}
             ${setRow('Version', '', '<span class="time">1.0.0</span>')}
-            ${setRow('Privacy', 'Your music stays on this device.', '')}
+            ${setRow('Privacy', 'Stored on this device, and in your cloud account when signed in.', '')}        
         </section>`
-
 };
 
 function show(name) {
@@ -360,10 +358,7 @@ view.addEventListener('click', e => {
     if (q) return jump(q.dataset.jump);
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
-    if (btn.dataset.action === 'toggle') {
-        if (!audio.src) return picker.click();
-        audio.paused ? audio.play() : audio.pause();
-    }
+    if (btn.dataset.action === 'toggle') togglePlay();
     if (btn.dataset.action === 'clearq') {
         query = '';
         const q = document.getElementById('q');
@@ -1253,6 +1248,7 @@ async function syncAll(manual) {
 
 let angle = 0;
 let lastFrame = 0;
+let drag = null
 let scrubbed = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -1321,19 +1317,18 @@ document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.repeat) return;
     if (e.target.closest('input, textarea, button, a, dialog')) return;
     e.preventDefault();
-    if (!audio.src) return picker.click();
-    audio.paused ? audio.play() : audio.pause();
+    togglePlay();
 });
 
 const HUES = { periwinkle: 252, rose: 338, sage: 148 };
 let hue = HUES[opts.accent] || 252;
 let shownHue = null;
 let lastHue = 0;
-const phone = matchMedia('(max-width: 768px)');   
+const phone = matchMedia('(max-width: 768px)');
 
 function paintHue(now) {
-       if (now - lastHue < (phone.matches ? 200 : 50)) return; 
-    const passed = Math.min(now - lastHue, 250);            
+    if (now - lastHue < (phone.matches ? 200 : 50)) return;
+    const passed = Math.min(now - lastHue, 250);
     lastHue = now;
 
     if (rgbMode === 'off') {
@@ -1346,6 +1341,14 @@ function paintHue(now) {
     if (value === shownHue) return;
     shownHue = value;
     document.documentElement.style.setProperty('--hue', value);
+}
+
+window.addEventListener('online', () => syncAll(false));
+
+function togglePlay() {
+    if (audio.src) return audio.paused ? audio.play() : audio.pause();
+    if (songs.length) return playTrack(songs[0]);
+    picker.click();
 }
 
 async function start() {

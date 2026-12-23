@@ -136,17 +136,6 @@ button {
     text-align: center;
 }
 
-.art {
-    width: min(78vw, 340px);
-    aspect-ratio: 1;
-    border-radius: 22px;
-    border: 1px solid var(--line);
-    background: var(--glass);
-    display: grid;
-    place-items: center;
-    color: var(--muted);
-}
-
 .by {
     color: var(--accent);
     margin-top: 6px;
@@ -350,12 +339,6 @@ button {
 
 .art {
     overflow: hidden;
-}
-
-.art img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
 }
 
 .head {
@@ -1017,25 +1000,6 @@ dialog textarea {
     border-color: rgba(198, 191, 255, .07);
 }
 
-.r1 {
-    width: 420px;
-    height: 420px;
-    margin: -210px 0 0 -210px;
-}
-
-.r2 {
-    width: 640px;
-    height: 640px;
-    margin: -320px 0 0 -320px;
-}
-
-.r3 {
-    width: 900px;
-    height: 900px;
-    margin: -450px 0 0 -450px;
-    border-color: rgba(198, 191, 255, .04);
-}
-
 .dust {
     left: -10%;
     top: 30%;
@@ -1048,15 +1012,6 @@ dialog textarea {
 
 .nebula {
     border-radius: 50%;
-}
-
-.n1 {
-    left: 50%;
-    top: 42%;
-    width: 900px;
-    height: 700px;
-    margin: -350px 0 0 -450px;
-    background: radial-gradient(closest-side, hsla(var(--hue), 70%, 60%, .22), transparent);
 }
 
 .n2 {
@@ -1465,10 +1420,63 @@ body {
 }
 
 @media (max-width: 768px) {
-    .turntable::before, .deck, .status, .list, .panel, .sbox,
-    .actions .ibtn, .actions .btn {
-        -webkit-backdrop-filter: none;   /* blur off (Safari) */
-        backdrop-filter: none;           /* blur is costly on phones */
+
+    .turntable::before,
+    .deck,
+    .status,
+    .list,
+    .panel,
+    .sbox,
+    .actions .ibtn,
+    .actions .btn {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
     }
-    .dust { display: none; }             /* drop the large blurred band */
+
+    .dust {
+        display: none;
+    }
+}
+
+.srow .sbox {
+    min-width: 0;
+}
+
+.sbox input {
+    width: 100%;
+}
+
+@media (max-width: 768px) {
+    .srow {
+        gap: 8px;
+    }
+
+    .sbox {
+        gap: 8px;
+        padding: 4px 8px 4px 12px;
+    }
+
+    .sbox input {
+        font-size: 16px;
+    }
+}
+
+.credit {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 10;
+    font: 400 12px/1 var(--sans);
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    white-space: nowrap;
+    font-size: 1rem;
+}
+
+@media (max-width: 899px) {
+    .credit {
+        bottom: calc(78px + env(safe-area-inset-bottom));
+    }
 }

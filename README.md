@@ -1,100 +1,82 @@
 # Nyx
 
-A private, installable web music player. Import your own songs, build playlists, and pick up where you left off on any device.
+A private, installable web music player. Import your own songs, build playlists and keep them in step across your devices.
 
-Built with plain HTML, CSS and JavaScript. No frameworks. Supabase handles optional cloud sync.
+Built with plain HTML, CSS and JavaScript. No framework and no build step.
 
-**Live demo:** _coming soon_
+**Live demo:** coming soon
 
-## Why I built it
+## My personal library
 
-I wanted a quiet, good-looking player for my own music library, without ads, algorithms or subscriptions. I also wanted to learn how real web apps work by building one from scratch: audio, storage, routing, offline support and sync.
+Nyx is also my own music player. My song library and playlists are stored in my private cloud account, which only I can open by signing in with my email and password.
+
+Visitors can still use the full player: import your own audio files and they stay in your browser. My songs are not included in this repository or visible to you.
 
 ## Features
 
-- Play your own MP3, WAV, FLAC and M4A files
-- Import single files, whole folders, or drag and drop
-- Reads title, artist, album and cover art from the files
-- Queue with reorder and remove
-- Playlists and favourites
-- Search across songs, albums and artists
+- Spinning vinyl with a tonearm, drag to scrub
+- Space-themed background and optional RGB lighting
+- Play, pause, seek, shuffle, repeat and volume (volume slider on desktop)
+- Reads title, artist, album and cover art from your files
+- Library, queue, playlists and search with recent searches
 - Remembers the last song and position
 - Lock-screen and media-key controls
-- Installable on your phone (PWA)
-- Cloud sync across devices with Supabase (optional)
-
-## Roadmap
-
-- [ ] Page skeleton and project setup
-- [ ] Glass dark theme
-- [ ] Audio playback engine
-- [ ] Import songs and store them in the browser (IndexedDB)
-- [ ] Library view
-- [ ] Queue
-- [ ] Search
-- [ ] Playlists and favourites
-- [ ] Settings
-- [ ] Installable PWA
-- [ ] Supabase sync
-- [ ] Album and artist detail pages
+- Installable on phones and desktops, with offline playback
+- Optional cloud sync with Supabase
 
 ## Tech stack
 
 | Area | Choice |
 | --- | --- |
-| Markup, styling, logic | HTML, CSS, JavaScript |
-| Song storage | IndexedDB |
-| Settings storage | localStorage |
-| Metadata and cover art | jsmediatags |
+| Interface and logic | HTML, CSS, JavaScript |
+| Song storage on the device | IndexedDB |
+| Settings and playlists on the device | localStorage |
+| Tags and cover art | jsmediatags |
 | Accounts and sync | Supabase (Auth, Postgres, Storage) |
 | Offline and install | Service worker and web manifest |
 
-## Getting started
+## Run it locally
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/nyx.git
-cd nyx
+git clone https://github.com/danhussain2005-ship-it/REPO-NAME.git
+cd REPO-NAME
 python -m http.server 8000
 ```
 
-Open `http://localhost:8000`. Use a local server rather than opening `index.html` directly, because the service worker and install option need `http://localhost` or HTTPS.
+Open `http://localhost:8000`. Opening `index.html` directly will not work for install or offline use.
 
-## Enabling cloud sync (optional)
+## Use your own cloud sync
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Run the SQL from `supabase-setup.sql` in the SQL Editor.
-3. Put your project URL and anon key in `config.js`.
-4. Open Settings in nyx, create an account, and choose Sync now.
+2. Create the `songs` and `nyx_state` tables and a private `music` storage bucket, each with Row Level Security so users can only reach their own data.
+3. Put your project URL and publishable key in `config.js`.
+4. Open Settings in Nyx, create your account and sign in.
+5. In Supabase, turn off new sign-ups if the library is only for you.
 
-The anon key is designed to be public. Row-level security rules ensure each user can only read their own songs.
+The publishable key is designed to be public. Never commit a secret or `service_role` key.
 
 ## Project structure
 
 ```
-nyx/
-├── index.html      # page shell
-├── style.css       # theme and layout
-├── app.js          # player, library, views
-├── sync.js         # Supabase sync
-├── sw.js           # service worker
-├── manifest.webmanifest
-├── supabase-setup.sql
-└── README.md
+index.html             page shell
+style.css              theme, vinyl and responsive layout
+app.js                 player, library, screens and sync
+config.js              Supabase URL and publishable key
+sw.js                  offline cache
+manifest.webmanifest   install details
+assets/                icons and images
 ```
-
-## Design
-
-Near-black background, translucent glass panels, a soft lavender-blue accent, serif titles and quiet sans-serif labels. Designed in Google Stitch, then built by hand.
 
 ## Limits
 
-- Songs are stored in the browser, so clearing site data removes them unless sync is on.
-- Supabase's free tier allows 1 GB of storage and 50 MB per file.
-- Gapless playback and loudness normalization are not supported by browsers reliably, so they are left out.
+- Songs live in browser storage, so clearing site data removes them unless they are synced.
+- Supabase's free plan limits total storage and the size of each file.
+- When two devices change playlists at the same time, the most recent change wins.
 
 ## Author
 
-Built by Dan, a B.Tech CSE student at Siliguri Institute of Technology.
+Dan, B.Tech CSE student at Siliguri Institute of Technology.
+[GitHub](https://github.com/danhussain2005-ship-it)
 
 ## License
 
