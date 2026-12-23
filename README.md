@@ -38,8 +38,8 @@ Visitors can still use the full player: import your own audio files and they sta
 ## Run it locally
 
 ```bash
-git clone https://github.com/danhussain2005-ship-it/REPO-NAME.git
-cd REPO-NAME
+git clone https://github.com/danhussain2005-ship-it/Nyx-player.git
+cd Nyx-player
 python -m http.server 8000
 ```
 
