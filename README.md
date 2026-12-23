@@ -4,7 +4,7 @@ A private, installable web music player. Import your own songs, build playlists 
 
 Built with plain HTML, CSS and JavaScript. No framework and no build step.
 
-**Live demo:** coming soon
+**Live demo:** [nyx-player-red.vercel.app](https://nyx-player-red.vercel.app)
 
 ## My personal library
 
