@@ -1,4 +1,4 @@
-const CACHE = 'nyx-v8';
+const CACHE = 'nyx-v10';
 const SHELL = [
     './',
     'index.html',
